@@ -167,11 +167,28 @@ describe("publicações: leitura", () => {
     expect(res.body.map((p: { id: string }) => p.id)).toEqual([pend.id]);
   });
 
-  test.failing("A1: não dono não lista publicações pendentes do projeto", async () => {
+  it("A1/AC-001: não dono (sem vínculo, membro, outro professor) recebe 404 nas pendentes", async () => {
     const s = await scene();
     await createPublication({ projectId: s.project.id, author: s.student.user });
-    const res = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.outsider.bearer);
-    expect([403, 404]).toContain(res.status);
+    for (const u of [s.outsider, s.student, s.otherProf]) {
+      const res = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", u.bearer);
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toContain(s.student.user.email);
+    }
+  });
+
+  it("A1/AC-002: dono lista as pendentes do próprio projeto", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.owner.bearer);
+    expect(res.status).toBe(200);
+    expect(res.body.map((p: { id: string }) => p.id)).toEqual([pub.id]);
+  });
+
+  it("A1/AC-003: projeto inexistente -> 404; sem sessão -> 401", async () => {
+    const s = await scene();
+    expect((await api().get(`/publications/pending/${ZERO_UUID}`).set("Authorization", s.owner.bearer)).status).toBe(404);
+    expect((await api().get(`/publications/pending/${s.project.id}`)).status).toBe(401);
   });
 });
 

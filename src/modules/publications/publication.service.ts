@@ -160,7 +160,11 @@ export class PublicationService {
     });
   }
 
-  async getPending(projectId: string, userId?: string) {
+  async getPending(projectId: string, userId: string) {
+    // A1: só o dono (quem aprova) vê pendentes; 404 igual para inexistente e alheio
+    const project = await prisma.project.findFirst({ where: { id: projectId, ownerId: userId }, select: { id: true } });
+    if (!project) throw new HttpError(404, "Projeto não encontrado");
+
     return prisma.publication.findMany({
       where:   { projectId, approved: false, revisionRequested: false },
       include: PUBLICATION_INCLUDE,

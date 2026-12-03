@@ -42,7 +42,7 @@ export class PublicationController {
   async getPending(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
-      const pubs = await publicationService.getPending(req.params.projectId as string);
+      const pubs = await publicationService.getPending(req.params.projectId as string, req.user.id);
       res.status(200).json(pubs);
     } catch (error) { next(error); }
   }

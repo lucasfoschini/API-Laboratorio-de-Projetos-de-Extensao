@@ -15,14 +15,14 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | ID | Achado | Evidência | Status |
 |---|---|---|---|
 | C1 [P] | Cadastro aceita `role`: qualquer pessoa vira PROFESSOR. | `src/modules/auth/auth.validation.ts:16`, `auth.service.ts:58`; o front envia `role` em `app/auth/register/page.tsx:37` | **aceito como regra de negócio** (L1 respondida em 2026-12-03; ver DECISIONS D8). Consequência: nenhuma regra pode confiar em `role === PROFESSOR` como prova de confiança. |
-| C2 [P] | Publicação não exige que o autor seja membro do projeto e é aprovada na hora se o autor é PROFESSOR. Como o papel PROFESSOR é autodeclarado (D8), qualquer pessoa publica conteúdo aprovado em qualquer projeto. | `src/modules/publications/publication.service.ts:60-68` | **corrigido** (spec `docs/specs/001-c2-publicacao-exige-vinculo.md`; testes `C2/*` em `tests/publications.test.ts`; aguardando commit) |
+| C2 [P] | Publicação não exige que o autor seja membro do projeto e é aprovada na hora se o autor é PROFESSOR. Como o papel PROFESSOR é autodeclarado (D8), qualquer pessoa publica conteúdo aprovado em qualquer projeto. | `src/modules/publications/publication.service.ts:60-68` | **corrigido** (spec `docs/specs/001-c2-publicacao-exige-vinculo.md`; testes `C2/*` em `tests/publications.test.ts`; commit `ec19a43`) |
 | C3 [P] | `.env`/`.env.local` do front foi versionado e enviado ao GitHub. Tratar como vazado e rotacionar. | `labex-front`, commits `d53fcb1`, `7b9bcaf`, `888b345` | aberto (ação do Lucas) |
 
 ## Altos
 
 | ID | Achado | Evidência | Status |
 |---|---|---|---|
-| A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:156-162` (`getPending` ignora `userId`) | aberto |
+| A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:163-173` (`getPending`) | **corrigido na rota `/pending`** (spec `docs/specs/002-a1-pendentes-so-dono.md`; testes `A1/*` em `tests/publications.test.ts`). Exposição residual por NEW-4 + A2 e NEW-5 |
 | A2 [P] | `GET /publications/:id` devolve publicação não aprovada. | `publication.service.ts:363-370` | aberto |
 | A3 [P] | Editar o conteúdo de publicação aprovada não a devolve para revisão; só volta se havia sugestão pendente. A troca de `projectId` foi resolvida no C2. Agravante: co-autores (`authorIds`) são qualquer usuário, sem vínculo com o projeto, e ganham direito de editar conteúdo aprovado. | `publication.service.ts` (`update`) | aberto (parte de `projectId` corrigida no C2) |
 | A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | aberto |
@@ -50,6 +50,8 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | NEW-1 [P] | `POST /publications/:id/suggest` sem `suggestion` dá 500, depois de já gravar `revisionRequested = true`: a publicação fica presa em revisão. Rota sem validação de corpo. | `publication.service.ts` (`suggest`, `suggestion.slice`), `publication.routes.ts` |
 | NEW-2 [P] | `POST /projects/:id/join-request` sem `message` não é validado; o Prisma recebe `undefined`. | `project.routes.ts` (rota sem `validate`), `member-request.controller.ts` (`create`) |
 | NEW-3 [P] | `PATCH /member-requests/:id` com corpo `{}` cai no ramo de recusa: envia notificação `REQUEST_REJECTED` e responde 200, mas o pedido segue `PENDING`. | `member-request.controller.ts` (`review`), `member-request.routes.ts` |
+| NEW-4 [P] | `GET /projects/:id` (público) lista todas as publicações do projeto, inclusive pendentes e em revisão (id, título, tipo, ano). Com o id, A2 entrega o conteúdo completo e os e-mails sem login. Corrigir junto com A2. | `project.service.ts:44` (`detailInclude().publications` sem `approved: true`), `project.routes.ts:19` |
+| NEW-5 [P] | `GET /users/:id` (perfil público) lista as publicações do usuário sem filtrar `approved` (título, abstract, tags, projeto). | `src/modules/users/user.routes.ts:134-143` |
 
 ## Baixos
 
@@ -81,4 +83,4 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 ## Ordem de correção planejada
 
-~~C2~~ (feito) → A1/A2/A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).
+~~C2~~ (feito) → ~~A1~~ (feito) → A2/A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).

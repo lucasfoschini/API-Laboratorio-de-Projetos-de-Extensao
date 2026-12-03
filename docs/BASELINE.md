@@ -22,8 +22,8 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 | ID | Achado | Evidência | Status |
 |---|---|---|---|
-| A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:163-173` (`getPending`) | **corrigido na rota `/pending`** (spec `docs/specs/002-a1-pendentes-so-dono.md`; testes `A1/*` em `tests/publications.test.ts`). Exposição residual por NEW-4 + A2 e NEW-5 |
-| A2 [P] | `GET /publications/:id` devolve publicação não aprovada. | `publication.service.ts:363-370` | aberto |
+| A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:163-173` (`getPending`) | **corrigido na rota `/pending`** (spec `docs/specs/002-a1-pendentes-so-dono.md`; testes `A1/*` em `tests/publications.test.ts`). Exposição residual (NEW-4 + A2, NEW-5) fechada na spec 003 |
+| A2 [P] | `GET /publications/:id` devolve publicação não aprovada. | `publication.service.ts:363-370` | **corrigido** (spec `docs/specs/003-a2-publicacao-nao-aprovada-privada.md`; testes `A2/*`) |
 | A3 [P] | Editar o conteúdo de publicação aprovada não a devolve para revisão; só volta se havia sugestão pendente. A troca de `projectId` foi resolvida no C2. Agravante: co-autores (`authorIds`) são qualquer usuário, sem vínculo com o projeto, e ganham direito de editar conteúdo aprovado. | `publication.service.ts` (`update`) | aberto (parte de `projectId` corrigida no C2) |
 | A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | aberto |
 | A5 [P] | HTML injection em e-mails: `title`, `reason`, nomes entram sem escape. | `publication.service.ts:116,206,244,299,349,490`; `member-request.service.ts:107,204,219` | aberto |
@@ -50,8 +50,9 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | NEW-1 [P] | `POST /publications/:id/suggest` sem `suggestion` dá 500, depois de já gravar `revisionRequested = true`: a publicação fica presa em revisão. Rota sem validação de corpo. | `publication.service.ts` (`suggest`, `suggestion.slice`), `publication.routes.ts` |
 | NEW-2 [P] | `POST /projects/:id/join-request` sem `message` não é validado; o Prisma recebe `undefined`. | `project.routes.ts` (rota sem `validate`), `member-request.controller.ts` (`create`) |
 | NEW-3 [P] | `PATCH /member-requests/:id` com corpo `{}` cai no ramo de recusa: envia notificação `REQUEST_REJECTED` e responde 200, mas o pedido segue `PENDING`. | `member-request.controller.ts` (`review`), `member-request.routes.ts` |
-| NEW-4 [P] | `GET /projects/:id` (público) lista todas as publicações do projeto, inclusive pendentes e em revisão (id, título, tipo, ano). Com o id, A2 entrega o conteúdo completo e os e-mails sem login. Corrigir junto com A2. | `project.service.ts:44` (`detailInclude().publications` sem `approved: true`), `project.routes.ts:19` |
-| NEW-5 [P] | `GET /users/:id` (perfil público) lista as publicações do usuário sem filtrar `approved` (título, abstract, tags, projeto). | `src/modules/users/user.routes.ts:134-143` |
+| NEW-4 [P] | `GET /projects/:id` (público) lista todas as publicações do projeto, inclusive pendentes e em revisão (id, título, tipo, ano). Com o id, A2 entrega o conteúdo completo e os e-mails sem login. Corrigir junto com A2. | `project.service.ts:44` (`detailInclude().publications` sem `approved: true`), `project.routes.ts:19` — **corrigido** (spec 003; teste `NEW-4`) |
+| NEW-5 [P] | `GET /users/:id` (perfil público) lista as publicações do usuário sem filtrar `approved` (título, abstract, tags, projeto). | `src/modules/users/user.routes.ts:134-143` — **corrigido** (spec 003; teste `NEW-5`) |
+| NEW-6 [P] | `notificationSummary` e `subscribedActivity` do dashboard (fonte do `activity.publications` do Navbar) buscam publicações sem `select` (trazem `content`, `abstract`, `userId`) e ficam 60 s em cache por usuário. Quando uma aprovada volta para revisão, o cache dos inscritos não é invalidado: por até 60 s eles veem o conteúdo novo ainda não aprovado. Observação relacionada: approve, suggest, reject, delete e update respondem 404 para inexistente e 403 para alheia (oráculo de existência, sem conteúdo). | `dashboard.service.ts:21,59-64,178`, `publication.service.ts` |
 
 ## Baixos
 
@@ -83,4 +84,4 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 ## Ordem de correção planejada
 
-~~C2~~ (feito) → ~~A1~~ (feito) → A2/A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).
+~~C2~~ (feito) → ~~A1~~ (feito) → ~~A2~~ (feito, com NEW-4 e NEW-5) → A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).

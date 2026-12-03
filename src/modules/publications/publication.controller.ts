@@ -34,7 +34,7 @@ export class PublicationController {
 
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const pub = await publicationService.getById(req.params.id as string);
+      const pub = await publicationService.getById(req.params.id as string, req.user?.id);
       res.status(200).json(pub);
     } catch (error) { next(error); }
   }

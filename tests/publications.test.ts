@@ -150,11 +150,48 @@ describe("publicações: leitura", () => {
     expect((await api().get("/publications/nao-uuid")).status).toBe(400);
   });
 
-  test.failing("A2: GET /publications/:id de não aprovada sem login não é exposta", async () => {
+  it("A2/AC-001: não aprovada -> 404 sem login e para quem não é dono, criador nem co-autor", async () => {
     const s = await scene();
     const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: false });
-    const res = await api().get(`/publications/${pub.id}`);
-    expect([401, 403, 404]).toContain(res.status);
+    const anon = await api().get(`/publications/${pub.id}`);
+    expect(anon.status).toBe(404);
+    expect(JSON.stringify(anon.body)).not.toContain(s.student.user.email);
+    expect((await api().get(`/publications/${pub.id}`).set("Authorization", s.outsider.bearer)).status).toBe(404);
+    expect((await api().get(`/publications/${pub.id}`).set("Authorization", s.otherProf.bearer)).status).toBe(404);
+    const rev = await createPublication({ projectId: s.project.id, author: s.student.user, revisionRequested: true });
+    expect((await api().get(`/publications/${rev.id}`)).status).toBe(404);
+    expect((await api().get(`/publications/${rev.id}`).set("Authorization", s.outsider.bearer)).status).toBe(404);
+  });
+
+  it("A2/AC-002: não aprovada -> 200 para dono do projeto, criador e co-autor", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, revisionRequested: true });
+    await prisma.publication.update({ where: { id: pub.id }, data: { authors: { connect: [{ id: s.outsider.user.id }] } } });
+    for (const u of [s.owner, s.student, s.outsider]) {
+      expect((await api().get(`/publications/${pub.id}`).set("Authorization", u.bearer)).status).toBe(200);
+    }
+  });
+
+  it("NEW-4: GET /projects/:id lista só publicações aprovadas, inclusive para o dono", async () => {
+    const s = await scene();
+    const ok = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    await createPublication({ projectId: s.project.id, author: s.student.user });
+    await createPublication({ projectId: s.project.id, author: s.student.user, revisionRequested: true });
+    for (const req of [api().get(`/projects/${s.project.id}`), api().get(`/projects/${s.project.id}`).set("Authorization", s.owner.bearer)]) {
+      const res = await req;
+      expect(res.status).toBe(200);
+      expect(res.body.publications.map((p: { id: string }) => p.id)).toEqual([ok.id]);
+    }
+  });
+
+  it("NEW-5: GET /users/:id lista e conta só publicações aprovadas", async () => {
+    const s = await scene();
+    const ok = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().get(`/users/${s.student.user.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.publications.map((p: { id: string }) => p.id)).toEqual([ok.id]);
+    expect(res.body._count.publications).toBe(1);
   });
 
   it("pending: sem sessão 401; dono vê as pendentes (exclui as em revisão)", async () => {

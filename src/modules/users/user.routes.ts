@@ -104,7 +104,7 @@ userRoutes.get("/:id", optionalAuthMiddleware, async (req, res, next) => {
       select: {
         ...USER_SELECT,
         _count: {
-          select: { ownedProjects: true, memberProjects: true, publications: true },
+          select: { ownedProjects: true, memberProjects: true, publications: { where: { approved: true } } }, // NEW-5
         },
         // ✅ Projetos criados pelo usuário
         ownedProjects: {
@@ -132,6 +132,7 @@ userRoutes.get("/:id", optionalAuthMiddleware, async (req, res, next) => {
         },
         // ✅ Publicações do usuário
         publications: {
+          where: { approved: true }, // NEW-5: perfil público só com aprovadas
           select: {
             id: true, title: true, abstract: true, type: true,
             year: true, journal: true, doi: true, tags: true, createdAt: true,

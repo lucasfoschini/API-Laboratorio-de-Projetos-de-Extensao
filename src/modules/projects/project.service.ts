@@ -41,7 +41,7 @@ function detailInclude() {
     owner:        { select: { id: true, name: true, email: true, avatar: true, department: true, institution: true, linkedin: true } },
     members:      { select: { id: true, name: true, email: true, avatar: true, department: true } },
     _count:       { select: { members: true, subscriptions: true, posts: true } },
-    publications: { select: { id: true, title: true, type: true, year: true } },
+    publications: { where: { approved: true }, select: { id: true, title: true, type: true, year: true } }, // NEW-4: rota pública
   } as const;
 }
 

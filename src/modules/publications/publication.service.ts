@@ -371,12 +371,16 @@ export class PublicationService {
     return { message: "Publicação recusada e removida" };
   }
 
-  async getById(id: string) {
+  async getById(id: string, userId?: string) {
     const pub = await prisma.publication.findUnique({
       where:   { id },
       include: PUBLICATION_INCLUDE,
     });
-    if (!pub) throw new HttpError(404, "Publicação não encontrada");
+    // A2: não aprovada só para quem pode apagá-la (dono do projeto, criador, co-autor); 404 igual para os demais
+    const canSeeUnapproved = !!userId && !!pub && (
+      pub.project.ownerId === userId || pub.userId === userId || pub.authors.some((a) => a.id === userId)
+    );
+    if (!pub || (!pub.approved && !canSeeUnapproved)) throw new HttpError(404, "Publicação não encontrada");
     return pub;
   }
 

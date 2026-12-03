@@ -2,7 +2,7 @@
 
 Backend da plataforma **Laboratório Ativo**, uma plataforma acadêmica para gestão de projetos de extensão universitária.
 
-**Stack:** Node.js · TypeScript · Express · Prisma ORM · PostgreSQL · JWT · Docker
+**Stack:** Node.js · TypeScript · Express 5 · Prisma ORM · PostgreSQL · Zod · JWT em cookies httpOnly · Resend · Docker
 
 ---
 
@@ -15,149 +15,70 @@ Backend da plataforma **Laboratório Ativo**, uma plataforma acadêmica para ges
 
 ---
 
+## 📚 Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mapa do sistema (API + front), fluxos, dependências externas |
+| [docs/FEATURES.md](docs/FEATURES.md) | Todas as rotas, entidades, regras de negócio e páginas do front |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decisões técnicas já tomadas |
+| [docs/BASELINE.md](docs/BASELINE.md) | Dívida técnica e achados de segurança |
+
+---
+
 ## 🚀 Início Rápido
 
 ```bash
-cp .env.example .env         # configurar variáveis de ambiente
-docker-compose up db -d      # subir PostgreSQL via Docker
-npm install                  # instalar dependências
-npm run prisma:migrate       # criar tabelas no banco
-npm run dev                  # iniciar servidor (porta 3334)
+cp .env.example .env         # preencher as variáveis (veja abaixo)
+docker-compose up db -d      # PostgreSQL local na porta 55432
+npm install
+npm run prisma:migrate       # criar as tabelas
+npm run dev                  # API na porta definida em PORT
 ```
 
-> **Sem Docker?** Aponte `DATABASE_URL` no `.env` para uma instância PostgreSQL existente e pule o `docker-compose`.
+> **Porta:** o `.env.example` usa `PORT=3333`, mas o front aponta para `http://localhost:3334` por padrão. Use `PORT=3334` aqui ou defina `NEXT_PUBLIC_API_URL=http://localhost:3333` no front.
+
+> **Sem Docker?** Aponte `DATABASE_URL` para uma instância PostgreSQL existente e pule o `docker-compose`.
 
 ---
 
 ## ⚙️ Variáveis de Ambiente
 
-Copie `.env.example` para `.env` e preencha:
+Validadas no boot por `src/config/env.ts` (a API não sobe se uma obrigatória faltar).
 
-```env
-NODE_ENV=development
-PORT=3334
-DATABASE_URL=postgresql://user:password@localhost:5432/labativo
-JWT_SECRET=sua_chave_secreta_forte
-JWT_EXPIRES_IN=1h
-JWT_REFRESH_IN=7d
-CORS_ORIGIN=http://localhost:3000
-```
+| Variável | Obrigatória | Padrão | Uso |
+|---|---|---|---|
+| `DATABASE_URL` | sim | — | Conexão PostgreSQL |
+| `JWT_SECRET` | sim | — | Mínimo 32 caracteres |
+| `CORS_ORIGIN` | sim | — | Origens permitidas, separadas por vírgula |
+| `RESEND_API_KEY` | sim | — | Envio de e-mail (falta no `.env.example`) |
+| `NODE_ENV` | não | `development` | `development`, `test` ou `production` |
+| `PORT` | não | `3333` | Porta HTTP |
+| `JWT_REFRESH_SECRET` | não | derivado de `JWT_SECRET` | Recomendado definir em produção |
+| `JWT_EXPIRES_IN` | não | `15m` | Validade do access token |
+| `JWT_REFRESH_IN` | não | `7d` | Validade do refresh token |
+| `FRONTEND_URL` | não | `http://localhost:3000` | Links nos e-mails |
+| `BCRYPT_SALT_ROUNDS` | não | `12` | Entre 10 e 16 |
+| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX` | não | 15 min / `100` | Rate limit global |
+| `AUTH_RATE_LIMIT_MAX` | não | `10` | Login, cadastro e esqueci-senha |
+| `GEMINI_API_KEY` | não | — | Sugestões de IA; sem ela `/ai/*` responde 503 |
+| `RENDER_EXTERNAL_URL` | não | — | Definida pelo Render; liga o keep-alive |
+
+As chaves `SMTP_*` e `PROFESSOR_*`/`ALUNO_*` do `.env.example` não são usadas pelo código atual.
 
 ---
 
-## 🗺️ Rotas da API
+## 🗺️ Rotas e modelos
 
-### Autenticação — `/auth`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| POST | `/auth/register` | ❌ | Cadastro → `{ accessToken, refreshToken, user }` |
-| POST | `/auth/login` | ❌ | Login → `{ accessToken, refreshToken, user }` |
-| POST | `/auth/refresh` | ❌ | Renovar tokens com refreshToken |
-| GET | `/auth/me` | ✅ | Dados do usuário autenticado |
-
-### Projetos — `/projects`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/projects` | ❌ | Listar todos os projetos |
-| GET | `/projects/:id` | ❌ | Detalhes completos + posts recentes |
-| POST | `/projects` | ✅ | Criar projeto |
-| PATCH | `/projects/:id` | ✅ | Editar projeto (somente o criador) |
-| DELETE | `/projects/:id` | ✅ | Excluir projeto (somente o criador) |
-| POST | `/projects/:id/subscribe` | ✅ | Inscrever para receber atualizações |
-| DELETE | `/projects/:id/subscribe` | ✅ | Cancelar inscrição |
-| GET | `/projects/:id/subscribe` | ✅ | Verificar status da inscrição |
-| POST | `/projects/:id/join-request` | ✅ | Solicitar entrada no grupo |
-| GET | `/projects/:id/join-requests` | ✅ | Listar solicitações (somente criador) |
-| GET | `/projects/:id/posts` | ❌ | Posts/atualizações do projeto (cada item inclui `media` array) |
-| POST | `/projects/:id/posts` | ✅ | Publicar atualização (somente membros). `content` livre de limite (antes 512 caracteres). |
-
-### Solicitações de Membros — `/member-requests`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/member-requests/my` | ✅ | Minhas solicitações enviadas |
-| PATCH | `/member-requests/:requestId` | ✅ | Aprovar ou rejeitar (somente criador do projeto) |
-| DELETE | `/member-requests/:requestId` | ✅ | Cancelar solicitação (somente o solicitante) |
-
-> Ao aprovar a última vaga disponível, o projeto muda automaticamente para `EM_ANDAMENTO`.
-
-### Posts — `/posts`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/posts/:postId` | ❌ | Detalhes do post |
-| PATCH | `/posts/:postId` | ✅ | Editar post (autor ou dono do projeto); mídia enviada substitui lista existente |
-| DELETE | `/posts/:postId` | ✅ | Remover post (autor ou criador do projeto) |
-
-### Publicações — `/publications`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/publications` | ❌ | Listar todas as publicações |
-| GET | `/publications/:id` | ❌ | Detalhes da publicação |
-| POST | `/publications` | ✅ | Criar publicação (alunos e professores). `content` ampliado para até 5000 caracteres. |
-
-### Dashboard — `/dashboard`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/dashboard/stats` | ✅ | Contadores gerais do usuário |
-| GET | `/dashboard/projects` | ✅ | Projetos onde sou membro ou criador |
-| GET | `/dashboard/requests/mine` | ✅ | Minhas solicitações enviadas |
-| GET | `/dashboard/requests/pending` | ✅ | Solicitações recebidas nos meus projetos |
-| GET | `/dashboard/subscriptions` | ✅ | Projetos que estou acompanhando |
-| GET | `/dashboard/subscribed-activity` | ✅ | Posts e publicações recentes dos projetos acompanhados (últimas 48h) |
-
-### Usuários — `/users`
-
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| GET | `/users/search?q=termo` | ✅ | Buscar usuários por nome ou e-mail (máx. 8 resultados) |
-
----
-
-## 🗄️ Modelos de Dados
-
-### User
-Usuário da plataforma. Pode ter papel de `ALUNO` ou `PROFESSOR`.
-
-### Project
-Projeto de extensão criado por qualquer usuário autenticado.
-- `status`: `ABERTO` → `EM_ANDAMENTO` → `FINALIZADO`
-- Muda automaticamente para `EM_ANDAMENTO` quando todas as vagas são preenchidas
-- `area`: `HEALTH`, `TECHNOLOGY`, `EDUCATION`, `ENVIRONMENT`, `LAW`, `ARTS`, `ENGINEERING`, `SOCIAL`
-- `category`: `MACRO_CAD`, `METROLOGIA`, `OUTRO`
-
-### MemberRequest
-Solicitação de entrada no grupo de um projeto.
-- Fluxo: `PENDING → APPROVED | REJECTED`
-- Aprovação verifica o limite de vagas antes de aceitar
-
-### Subscription
-Inscrição para acompanhar atualizações de um projeto sem ser membro.
-
-### Post
-Atualização publicada por membros do projeto. Suporta mídia anexada.
-
-### Media
-Arquivo ou link vinculado a um post. Tipos: `IMAGE`, `VIDEO`, `ARTICLE_LINK`, `DOCUMENT`
-
-### Publication
-Produção acadêmica vinculada a um projeto. Tipos: `ARTICLE`, `REPORT`, `PRESENTATION`, `THESIS`
+Lista completa em [docs/FEATURES.md](docs/FEATURES.md). Módulos: `auth`, `projects` (com `activities`), `publications`, `posts`, `member-requests`, `notifications` (SSE), `dashboard`, `users`, `ai`, mais `GET /health`.
 
 ---
 
 ## 🐳 Docker
 
-Para rodar a API completa com banco de dados:
+Use o `docker-compose.yml` para subir só o banco (`docker-compose up db -d`).
 
-```bash
-docker-compose up --build
-```
-
-O `docker-compose.yml` sobe tanto o serviço da API quanto o PostgreSQL.
+O serviço `api` do compose ainda não sobe: falta `RESEND_API_KEY` nas variáveis dele. Em produção (Render) o `Dockerfile` roda `prisma migrate deploy` e depois `node dist/server.js`.
 
 ---
 
@@ -165,39 +86,30 @@ O `docker-compose.yml` sobe tanto o serviço da API quanto o PostgreSQL.
 
 ```
 src/
-├── config/
-│   ├── env.ts              # Validação das variáveis de ambiente (Zod)
-│   └── prisma.ts           # Instância do Prisma Client
-├── middlewares/
-│   ├── auth.middleware.ts  # Validação do JWT
-│   ├── role.middleware.ts  # Controle de acesso por papel
-│   └── validate.middleware.ts  # Validação de schemas Zod
-├── modules/
-│   ├── auth/
-│   ├── dashboard/
-│   ├── member-requests/
-│   ├── posts/
-│   ├── projects/
-│   ├── publications/
-│   └── users/
-├── routes/
-│   └── index.ts            # Registro de todas as rotas
-└── utils/
-    ├── http-error.ts       # Classe de erro HTTP padronizado
-    └── jwt.ts              # Helpers de geração e verificação de tokens
+├── app.ts                  # middlewares globais (helmet, CORS, rate limit)
+├── server.ts               # listen + keep-alive do Render
+├── config/                 # env (Zod), prisma, cache (node-cache), sse
+├── constants/              # USER_SELECT, USER_PUBLIC_SELECT
+├── lib/                    # cliente Resend
+├── middlewares/            # auth, role, validate, error
+├── modules/<feature>/      # routes → controller → service + validation
+├── routes/index.ts         # registro das rotas
+└── utils/                  # cookie, email, http-error, jwt
 prisma/
-├── schema.prisma           # Schema do banco de dados
-└── seed.ts                 # Seed (banco vazio por padrão)
+├── schema.prisma
+├── migrations/
+└── seed.ts                 # não insere dados
 ```
 
 ---
 
 ## 🔐 Autenticação
 
-A API usa **JWT** com dois tokens:
+- Login e cadastro definem os cookies httpOnly `labativo_access_token` e `labativo_refresh_token`.
+- `POST /auth/refresh` renova os cookies; `POST /auth/logout` os apaga.
+- Para testar no Postman/Insomnia, também é aceito `Authorization: Bearer <accessToken>`.
 
-- **Access Token** — vida curta (padrão: `1h`), enviado no header `Authorization: Bearer <token>`
-- **Refresh Token** — vida longa (padrão: `7d`), usado para renovar o access token via `POST /auth/refresh`
+Detalhes do fluxo em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 

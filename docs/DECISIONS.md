@@ -1,0 +1,45 @@
+# Decisões registradas — LabEx
+
+Registro de decisões que já estão no código. Cada uma descreve o que existe e por quê, sem julgamento. Riscos ligados a elas ficam em [BASELINE.md](BASELINE.md).
+Nova decisão: acrescente uma seção com o próximo número.
+
+## D1 — Tokens em cookies httpOnly
+
+- **Contexto:** front na Vercel e API no Render, em domínios diferentes.
+- **Decisão:** access e refresh tokens em cookies httpOnly (`labativo_access_token`, `labativo_refresh_token`). Em produção `SameSite=None; Secure`. O front não guarda token em `localStorage`.
+- **Consequência:** a proteção contra CSRF depende do CORS com allowlist (BASELINE M7). A API também aceita `Authorization: Bearer` para ferramentas de teste.
+
+## D2 — Refresh token stateless
+
+- **Decisão:** o refresh é um JWT assinado, sem registro no banco.
+- **Consequência:** não há revogação de sessão; logout só limpa cookies; mudança de papel vale após a expiração do token (BASELINE A6). Mudar isso exige migration e derruba as sessões atuais.
+
+## D3 — Rewrite do Next como proxy da API
+
+- **Decisão:** o front chama `/api/*`, e `next.config.js` reescreve para `NEXT_PUBLIC_API_URL`.
+- **Consequência:** chamadas do navegador saem para a origem do front; o SSE também passa pelo rewrite.
+
+## D4 — Upload direto ao Cloudinary com preset unsigned
+
+- **Decisão:** o navegador envia a imagem direto ao Cloudinary (preset `labex_uploads`), sem passar pela API.
+- **Consequência:** a API não valida tipo nem tamanho do arquivo; os limites dependem do preset (BASELINE A7).
+
+## D5 — Estado em memória (cache, SSE, rate limit)
+
+- **Decisão:** `node-cache`, `sseManager` e o store do `express-rate-limit` ficam na memória do processo.
+- **Consequência:** funciona com uma instância só. Escalar horizontalmente exige um store compartilhado (BASELINE M2).
+
+## D6 — Migrations no start do container
+
+- **Decisão:** o `CMD` do Dockerfile roda `prisma migrate deploy` antes de iniciar a API.
+- **Consequência:** com mais de uma instância, os starts concorrem pela migration (BASELINE M10).
+
+## D7 — Keep-alive por self-ping
+
+- **Decisão:** a API pinga a própria URL pública a cada 12 min quando `RENDER_EXTERNAL_URL` existe.
+- **Motivo:** evitar que a instância free do Render durma.
+
+## D8 — Papel PROFESSOR autodeclarado no cadastro
+
+- **Decisão:** no `POST /auth/register` o próprio usuário escolhe `ALUNO` ou `PROFESSOR`. Confirmado pelo Lucas em 2026-12-03 como regra atual.
+- **Consequência:** o papel PROFESSOR não prova identidade nem confiança. Regras de acesso devem se basear em vínculo com o recurso (dono, membro), não só no papel. Afeta diretamente C2 (BASELINE).

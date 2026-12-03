@@ -11,7 +11,7 @@ Leia antes de mudar algo:
 ## Stack real
 
 Express 5 · TypeScript 5.9 strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) · Prisma 5.22 · PostgreSQL · Zod 4 · bcrypt · jsonwebtoken · Resend · Gemini.
-O `AGENTS.md` da pasta acima descreve outra stack (Next em tudo, Neon, R2). Aplique as regras de segurança e qualidade dele no que couber; **não** migre a stack.
+Regras comuns aos dois repositórios: `../AGENTS.md`. Referência aprofundada sob demanda (stack genérica; adapte, **não** migre): `../docs/REFERENCIA-ENGENHARIA.md`.
 
 ## Comandos
 
@@ -19,7 +19,9 @@ O `AGENTS.md` da pasta acima descreve outra stack (Next em tudo, Neon, R2). Apli
 npm run dev              # tsx watch src/server.ts
 npm run build            # prisma generate && tsc
 npx tsc --noEmit         # tipos
-npm test                 # jest --runInBand (ainda não há testes)
+npm run lint
+npm test                 # jest --runInBand (tests/)
+npm run gate             # lint + typecheck + test + build
 npm run prisma:migrate   # migrate dev (só banco local)
 ```
 

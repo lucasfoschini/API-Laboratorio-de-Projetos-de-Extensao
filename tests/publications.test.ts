@@ -1,0 +1,222 @@
+import { prisma } from "../src/config/prisma";
+import { api, ZERO_UUID } from "./helpers/http";
+import { createProject, createPublication, createUser, publicationBody } from "./helpers/factories";
+
+async function scene() {
+  const owner = await createUser({ role: "PROFESSOR" });
+  const student = await createUser();
+  const outsider = await createUser();
+  const otherProf = await createUser({ role: "PROFESSOR" });
+  const project = await createProject({ owner: owner.user, members: [student.user] });
+  return { owner, student, outsider, otherProf, project };
+}
+
+const quiet = () => jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+describe("publicações: criação", () => {
+  it("ALUNO membro cria -> pendente, autor = ele", async () => {
+    const s = await scene();
+    const res = await api().post("/publications").set("Authorization", s.student.bearer).send(publicationBody(s.project.id));
+    expect(res.status).toBe(201);
+    expect(res.body.approved).toBe(false);
+    expect(res.body.userId).toBe(s.student.user.id);
+  });
+
+  it("PROFESSOR (dono) cria -> aprovada", async () => {
+    const s = await scene();
+    const res = await api().post("/publications").set("Authorization", s.owner.bearer).send(publicationBody(s.project.id));
+    expect(res.status).toBe(201);
+    expect(res.body.approved).toBe(true);
+  });
+
+  it("campos extras (approved, userId, revisionRequested) são ignorados", async () => {
+    const s = await scene();
+    const res = await api()
+      .post("/publications")
+      .set("Authorization", s.student.bearer)
+      .send({ ...publicationBody(s.project.id), approved: true, userId: s.owner.user.id, revisionRequested: true });
+    expect(res.status).toBe(201);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: res.body.id } });
+    expect(db.approved).toBe(false);
+    expect(db.userId).toBe(s.student.user.id);
+    expect(db.revisionRequested).toBe(false);
+  });
+
+  it("sem sessão -> 401; projeto inexistente -> 404; corpo inválido -> 400", async () => {
+    const s = await scene();
+    expect((await api().post("/publications").send(publicationBody(s.project.id))).status).toBe(401);
+    expect((await api().post("/publications").set("Authorization", s.student.bearer).send(publicationBody(ZERO_UUID))).status).toBe(404);
+    expect((await api().post("/publications").set("Authorization", s.student.bearer).send({ title: "x" })).status).toBe(400);
+  });
+
+  test.failing("C2: não membro (ALUNO) não consegue publicar em projeto alheio", async () => {
+    const s = await scene();
+    const res = await api().post("/publications").set("Authorization", s.outsider.bearer).send(publicationBody(s.project.id));
+    expect(res.status).toBe(403);
+  });
+
+  test.failing("C2: PROFESSOR não dono/não membro não publica já aprovado em projeto alheio", async () => {
+    const s = await scene();
+    const res = await api().post("/publications").set("Authorization", s.otherProf.bearer).send(publicationBody(s.project.id));
+    expect(res.status >= 400 || res.body.approved === false).toBe(true);
+  });
+});
+
+describe("publicações: leitura", () => {
+  it("listagem pública só traz aprovadas", async () => {
+    const s = await scene();
+    const ok = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    await createPublication({ projectId: s.project.id, author: s.student.user, approved: false });
+    const res = await api().get("/publications");
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.data.map((p: { id: string }) => p.id)).toEqual([ok.id]);
+  });
+
+  it("GET /:id de aprovada é público; inexistente 404; id inválido 400", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    expect((await api().get(`/publications/${pub.id}`)).status).toBe(200);
+    expect((await api().get(`/publications/${ZERO_UUID}`)).status).toBe(404);
+    expect((await api().get("/publications/nao-uuid")).status).toBe(400);
+  });
+
+  test.failing("A2: GET /publications/:id de não aprovada sem login não é exposta", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: false });
+    const res = await api().get(`/publications/${pub.id}`);
+    expect([401, 403, 404]).toContain(res.status);
+  });
+
+  it("pending: sem sessão 401; dono vê as pendentes (exclui as em revisão)", async () => {
+    const s = await scene();
+    const pend = await createPublication({ projectId: s.project.id, author: s.student.user });
+    await createPublication({ projectId: s.project.id, author: s.student.user, revisionRequested: true });
+    expect((await api().get(`/publications/pending/${s.project.id}`)).status).toBe(401);
+    const res = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.owner.bearer);
+    expect(res.status).toBe(200);
+    expect(res.body.map((p: { id: string }) => p.id)).toEqual([pend.id]);
+  });
+
+  test.failing("A1: não dono não lista publicações pendentes do projeto", async () => {
+    const s = await scene();
+    await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.outsider.bearer);
+    expect([403, 404]).toContain(res.status);
+  });
+});
+
+describe("publicações: moderação", () => {
+  it("dono aprova -> aprovada + notifica o autor", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().patch(`/publications/${pub.id}/approve`).set("Authorization", s.owner.bearer);
+    expect(res.status).toBe(200);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).approved).toBe(true);
+    const n = await prisma.notification.findMany({ where: { userId: s.student.user.id, type: "PUBLICATION_APPROVED" } });
+    expect(n).toHaveLength(1);
+  });
+
+  it("não dono (professor alheio, autor, sem sessão) não aprova", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    expect((await api().patch(`/publications/${pub.id}/approve`).set("Authorization", s.otherProf.bearer)).status).toBe(403);
+    expect((await api().patch(`/publications/${pub.id}/approve`).set("Authorization", s.student.bearer)).status).toBe(403);
+    expect((await api().patch(`/publications/${pub.id}/approve`)).status).toBe(401);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).approved).toBe(false);
+  });
+
+  it("aprovar inexistente -> 404", async () => {
+    const s = await scene();
+    expect((await api().patch(`/publications/${ZERO_UUID}/approve`).set("Authorization", s.owner.bearer)).status).toBe(404);
+  });
+
+  it("dono recusa -> publicação removida + notifica o autor; não dono 403", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    expect((await api().patch(`/publications/${pub.id}/reject`).set("Authorization", s.otherProf.bearer).send({})).status).toBe(403);
+    const res = await api().patch(`/publications/${pub.id}/reject`).set("Authorization", s.owner.bearer).send({ reason: "Fora do escopo" });
+    expect(res.status).toBe(200);
+    expect(await prisma.publication.findUnique({ where: { id: pub.id } })).toBeNull();
+    const n = await prisma.notification.findMany({ where: { userId: s.student.user.id, type: "PUBLICATION_REJECTED" } });
+    expect(n).toHaveLength(1);
+    expect(n[0]?.message).toContain("Fora do escopo");
+  });
+
+  it("dono sugere -> em revisão, sai da fila e notifica; não dono 403", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    expect((await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.otherProf.bearer).send({ suggestion: "x" })).status).toBe(403);
+    const res = await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({ suggestion: "Melhore o resumo" });
+    expect(res.status).toBe(200);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).revisionRequested).toBe(true);
+    const n = await prisma.notification.findMany({ where: { userId: s.student.user.id, type: "PUBLICATION_SUGGESTION" } });
+    expect(n).toHaveLength(1);
+    expect(n[0]?.message).toContain(`[pubId:${pub.id}]`);
+    const pending = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.owner.bearer);
+    expect(pending.body).toHaveLength(0);
+  });
+
+  test.failing("NEW-1: sugerir sem o campo suggestion responde 400 (hoje 500 após já marcar revisão)", async () => {
+    quiet();
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({});
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("publicações: edição e exclusão", () => {
+  it("edição após sugestão volta para revisão e limpa sugestões", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({ suggestion: "Melhore" });
+
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ title: "Titulo revisado" });
+    expect(res.status).toBe(200);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.title).toBe("Titulo revisado");
+    expect(db.approved).toBe(false);
+    expect(db.revisionRequested).toBe(false);
+    expect(await prisma.notification.count({ where: { type: "PUBLICATION_SUGGESTION" } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: s.owner.user.id, type: "PUBLICATION_PENDING" } })).toBe(1);
+    const pending = await api().get(`/publications/pending/${s.project.id}`).set("Authorization", s.owner.bearer);
+    expect(pending.body).toHaveLength(1);
+  });
+
+  it("só autor/criador edita (divergência de FEATURES.md: dono do projeto recebe 403)", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    expect((await api().patch(`/publications/${pub.id}`).set("Authorization", s.owner.bearer).send({ title: "Outro titulo" })).status).toBe(403);
+    expect((await api().patch(`/publications/${pub.id}`).set("Authorization", s.outsider.bearer).send({ title: "Outro titulo" })).status).toBe(403);
+    expect((await api().patch(`/publications/${pub.id}`).send({ title: "Outro titulo" })).status).toBe(401);
+  });
+
+  it("edição ignora campos extras (approved, userId)", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ title: "Titulo novo", approved: true, userId: s.outsider.user.id });
+    expect(res.status).toBe(200);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.approved).toBe(false);
+    expect(db.userId).toBe(s.student.user.id);
+  });
+
+  test.failing("A3: editar publicação aprovada devolve para revisão", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ title: "Conteudo alterado" });
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).approved).toBe(false);
+  });
+
+  it("delete: criador e dono podem; terceiro 403; sem sessão 401", async () => {
+    const s = await scene();
+    const a = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const b = await createPublication({ projectId: s.project.id, author: s.student.user });
+    expect((await api().delete(`/publications/${a.id}`).set("Authorization", s.outsider.bearer)).status).toBe(403);
+    expect((await api().delete(`/publications/${a.id}`)).status).toBe(401);
+    expect((await api().delete(`/publications/${a.id}`).set("Authorization", s.student.bearer)).status).toBeLessThan(300);
+    expect((await api().delete(`/publications/${b.id}`).set("Authorization", s.owner.bearer)).status).toBeLessThan(300);
+    expect(await prisma.publication.count()).toBe(0);
+  });
+});

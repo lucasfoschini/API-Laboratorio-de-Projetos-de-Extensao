@@ -23,7 +23,6 @@ interface CreatePublicationInput {
   projectId:   string;
   authorIds?:  string[];
   userId?:     string;
-  userRole?:   string;
 }
 
 const PUBLICATION_INCLUDE = {
@@ -60,12 +59,20 @@ export class PublicationService {
   async create(input: CreatePublicationInput) {
     const project = await prisma.project.findUnique({
       where:   { id: input.projectId },
-      include: { owner: { select: { id: true, name: true, email: true } } },
+      include: {
+        owner:   { select: { id: true, name: true, email: true } },
+        members: { where: { id: input.userId ?? "" }, select: { id: true } },
+      },
     });
     if (!project) throw new HttpError(404, "Projeto não encontrado");
 
+    const isOwner = !!input.userId && project.ownerId === input.userId;
+    if (!isOwner && project.members.length === 0) {
+      throw new HttpError(403, "Você não participa deste projeto");
+    }
+
     const authorsToConnect = input.authorIds?.map((id) => ({ id })) ?? [];
-    const approved = input.userRole === "PROFESSOR";
+    const approved = isOwner;
 
     const pub = await prisma.publication.create({
       data: {
@@ -430,6 +437,20 @@ export class PublicationService {
 
     const { authorIds, projectId, ...fields } = input;
 
+    // Troca de projeto exige vínculo com o destino; aprovação só se for dono (C2).
+    let newProjectApproved: boolean | undefined;
+    if (projectId !== undefined && projectId !== pub.projectId) {
+      const target = await prisma.project.findUnique({
+        where:  { id: projectId },
+        select: { ownerId: true, members: { where: { id: userId }, select: { id: true } } },
+      });
+      if (!target) throw new HttpError(404, "Projeto não encontrado");
+      newProjectApproved = target.ownerId === userId;
+      if (!newProjectApproved && target.members.length === 0) {
+        throw new HttpError(403, "Você não participa deste projeto");
+      }
+    }
+
     const data: Record<string, unknown> = {};
     if (fields.title      !== undefined) data.title      = fields.title;
     if (fields.abstract   !== undefined) data.abstract   = fields.abstract;
@@ -444,6 +465,9 @@ export class PublicationService {
     if (fields.references !== undefined) data.references = fields.references ?? [];
     if (projectId         !== undefined) data.projectId  = projectId;
 
+    if (newProjectApproved !== undefined) data.approved = newProjectApproved;
+
+    // Precisa vir depois da regra C2: publicação em revisão sempre volta a pendente.
     if (wasRevisionRequested) {
       data.revisionRequested = false;
       data.approved          = false;
@@ -467,6 +491,7 @@ export class PublicationService {
       include: PUBLICATION_INCLUDE,
     });
 
+    invalidateByPrefix("publications:list");
     sseManager.broadcast("global_publications_updated", { projectId: updated.projectId });
 
     // Notifica o professor que o aluno resubmeteu

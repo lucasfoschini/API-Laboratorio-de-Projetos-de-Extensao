@@ -15,7 +15,7 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | ID | Achado | Evidência | Status |
 |---|---|---|---|
 | C1 [P] | Cadastro aceita `role`: qualquer pessoa vira PROFESSOR. | `src/modules/auth/auth.validation.ts:16`, `auth.service.ts:58`; o front envia `role` em `app/auth/register/page.tsx:37` | **aceito como regra de negócio** (L1 respondida em 2026-12-03; ver DECISIONS D8). Consequência: nenhuma regra pode confiar em `role === PROFESSOR` como prova de confiança. |
-| C2 [P] | Publicação não exige que o autor seja membro do projeto e é aprovada na hora se o autor é PROFESSOR. Como o papel PROFESSOR é autodeclarado (D8), qualquer pessoa publica conteúdo aprovado em qualquer projeto. | `src/modules/publications/publication.service.ts:60-68` | aberto (passa a ser o primeiro da fila) |
+| C2 [P] | Publicação não exige que o autor seja membro do projeto e é aprovada na hora se o autor é PROFESSOR. Como o papel PROFESSOR é autodeclarado (D8), qualquer pessoa publica conteúdo aprovado em qualquer projeto. | `src/modules/publications/publication.service.ts:60-68` | **corrigido** (spec `docs/specs/001-c2-publicacao-exige-vinculo.md`; testes `C2/*` em `tests/publications.test.ts`; aguardando commit) |
 | C3 [P] | `.env`/`.env.local` do front foi versionado e enviado ao GitHub. Tratar como vazado e rotacionar. | `labex-front`, commits `d53fcb1`, `7b9bcaf`, `888b345` | aberto (ação do Lucas) |
 
 ## Altos
@@ -24,7 +24,7 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 |---|---|---|---|
 | A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:156-162` (`getPending` ignora `userId`) | aberto |
 | A2 [P] | `GET /publications/:id` devolve publicação não aprovada. | `publication.service.ts:363-370` | aberto |
-| A3 [P] | Editar publicação aprovada (conteúdo ou `projectId`) não a devolve para revisão; só volta se havia sugestão pendente. | `publication.service.ts:429-458` | aberto |
+| A3 [P] | Editar o conteúdo de publicação aprovada não a devolve para revisão; só volta se havia sugestão pendente. A troca de `projectId` foi resolvida no C2. Agravante: co-autores (`authorIds`) são qualquer usuário, sem vínculo com o projeto, e ganham direito de editar conteúdo aprovado. | `publication.service.ts` (`update`) | aberto (parte de `projectId` corrigida no C2) |
 | A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | aberto |
 | A5 [P] | HTML injection em e-mails: `title`, `reason`, nomes entram sem escape. | `publication.service.ts:116,206,244,299,349,490`; `member-request.service.ts:107,204,219` | aberto |
 | A6 [P] | Sessões não revogáveis (ver D2): refresh stateless, logout só limpa cookie, reset de senha não derruba sessões. | `auth.service.ts:95-114`, `auth.routes.ts:22-27` | aberto |
@@ -81,4 +81,4 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 ## Ordem de correção planejada
 
-C2 → A1/A2/A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).
+~~C2~~ (feito) → A1/A2/A3 → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).

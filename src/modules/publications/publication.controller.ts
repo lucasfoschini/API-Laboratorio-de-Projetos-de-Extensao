@@ -10,7 +10,6 @@ export class PublicationController {
       const pub = await publicationService.create({
         ...req.body,
         userId:   req.user.id,
-        userRole: req.user.role,
       });
       res.status(201).json(pub);
     } catch (error) { next(error); }

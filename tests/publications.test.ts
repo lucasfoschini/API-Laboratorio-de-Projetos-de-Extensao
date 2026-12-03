@@ -49,16 +49,85 @@ describe("publicações: criação", () => {
     expect((await api().post("/publications").set("Authorization", s.student.bearer).send({ title: "x" })).status).toBe(400);
   });
 
-  test.failing("C2: não membro (ALUNO) não consegue publicar em projeto alheio", async () => {
+  // Spec 001 (C2): só dono ou membro publica; só o dono tem aprovação automática.
+  it("C2/AC-001: não membro (ALUNO) não consegue publicar em projeto alheio", async () => {
     const s = await scene();
     const res = await api().post("/publications").set("Authorization", s.outsider.bearer).send(publicationBody(s.project.id));
     expect(res.status).toBe(403);
+    expect(await prisma.publication.count()).toBe(0);
   });
 
-  test.failing("C2: PROFESSOR não dono/não membro não publica já aprovado em projeto alheio", async () => {
+  it("C2/AC-002: PROFESSOR sem vínculo não publica em projeto alheio", async () => {
     const s = await scene();
     const res = await api().post("/publications").set("Authorization", s.otherProf.bearer).send(publicationBody(s.project.id));
-    expect(res.status >= 400 || res.body.approved === false).toBe(true);
+    expect(res.status).toBe(403);
+    expect(await prisma.publication.count()).toBe(0);
+  });
+
+  it("C2/AC-003: PROFESSOR membro (não dono) cria -> pendente", async () => {
+    const s = await scene();
+    await prisma.project.update({ where: { id: s.project.id }, data: { members: { connect: { id: s.otherProf.user.id } } } });
+    const res = await api().post("/publications").set("Authorization", s.otherProf.bearer).send(publicationBody(s.project.id));
+    expect(res.status).toBe(201);
+    expect(res.body.approved).toBe(false);
+  });
+});
+
+describe("publicações: troca de projeto (C2)", () => {
+  it("C2/AC-006: mover para projeto sem vínculo -> 403 e nada muda", async () => {
+    const s = await scene();
+    const alheio = await createProject({ owner: s.otherProf.user });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: alheio.id });
+    expect(res.status).toBe(403);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.projectId).toBe(s.project.id);
+  });
+
+  it("C2/AC-007: mover aprovada para projeto onde é só membro -> volta a pendente", async () => {
+    const s = await scene();
+    const outro = await createProject({ owner: s.otherProf.user, members: [s.student.user] });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: outro.id });
+    expect(res.status).toBe(200);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.projectId).toBe(outro.id);
+    expect(db.approved).toBe(false);
+  });
+
+  it("C2/REQ-003: dono move para projeto próprio -> aprovada", async () => {
+    const s = await scene();
+    const proprio = await createProject({ owner: s.student.user });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: proprio.id });
+    expect(res.status).toBe(200);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).approved).toBe(true);
+  });
+
+  it("C2/REQ-003: publicação em revisão movida para projeto próprio continua pendente", async () => {
+    const s = await scene();
+    const proprio = await createProject({ owner: s.student.user });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, revisionRequested: true });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: proprio.id });
+    expect(res.status).toBe(200);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).approved).toBe(false);
+  });
+
+  it("C2/REQ-004: mover para projeto inexistente -> 404 e nada muda", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    const res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: ZERO_UUID });
+    expect(res.status).toBe(404);
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).projectId).toBe(s.project.id);
+  });
+
+  it("C2: listagem pública reflete na hora a perda de aprovação ao mover", async () => {
+    const s = await scene();
+    const outro = await createProject({ owner: s.otherProf.user, members: [s.student.user] });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    expect((await api().get("/publications")).body.total).toBe(1); // aquece o cache
+    await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ projectId: outro.id });
+    expect((await api().get("/publications")).body.total).toBe(0);
   });
 });
 

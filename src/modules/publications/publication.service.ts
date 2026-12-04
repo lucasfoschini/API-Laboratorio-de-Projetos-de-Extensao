@@ -414,6 +414,7 @@ export class PublicationService {
     });
 
     invalidateByPrefix("publications:list");
+    if (pub.approved) await DashboardService.invalidateSubscribers(pub.projectId); // NEW-6
     sseManager.broadcast("global_publications_updated", { projectId: pub.projectId });
 
     // Invalida o cache do dashboard
@@ -508,6 +509,7 @@ export class PublicationService {
     });
 
     invalidateByPrefix("publications:list");
+    if (pub.approved) await DashboardService.invalidateSubscribers(pub.projectId); // NEW-6
     sseManager.broadcast("global_publications_updated", { projectId: updated.projectId });
 
     // Notifica o professor que o aluno resubmeteu ou editou uma publicação aprovada (A3)

@@ -395,6 +395,31 @@ describe("publicações: edição e exclusão", () => {
     expect(await prisma.notification.count({ where: { type: "PUBLICATION_PENDING" } })).toBe(0);
   });
 
+  // Spec 011 (NEW-6): atividade do dashboard sem conteúdo e sem cache velho para inscritos.
+  it("NEW-6: inscrito não vê publicação que voltou para revisão nem a apagada; atividade só com campos mínimos", async () => {
+    const s = await scene();
+    await prisma.subscription.create({ data: { projectId: s.project.id, userId: s.outsider.user.id } });
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    const pub2 = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    const summary = () => api().get("/dashboard/notification-summary").set("Authorization", s.outsider.bearer);
+    const activity = () => api().get("/dashboard/subscribed-activity").set("Authorization", s.outsider.bearer);
+
+    const before = await summary();
+    expect(before.status).toBe(200);
+    const ids = (r: { body: { activity?: { publications: { id: string }[] }; publications?: { id: string }[] } }) =>
+      (r.body.activity?.publications ?? r.body.publications ?? []).map((p) => p.id).sort();
+    expect(ids(before)).toEqual([pub.id, pub2.id].sort());
+    for (const p of [...before.body.activity.publications, ...(await activity()).body.publications]) {
+      expect(Object.keys(p).sort()).toEqual(["createdAt", "id", "project", "projectId", "title"]);
+    }
+
+    await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ title: "Rascunho nao aprovado" });
+    await api().delete(`/publications/${pub2.id}`).set("Authorization", s.student.bearer);
+    const after = await summary();
+    expect(ids(after)).toEqual([]);
+    expect(JSON.stringify(after.body)).not.toContain("Rascunho nao aprovado");
+  });
+
   it("delete: criador e dono podem; terceiro 403; sem sessão 401", async () => {
     const s = await scene();
     const a = await createPublication({ projectId: s.project.id, author: s.student.user });

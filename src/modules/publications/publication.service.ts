@@ -23,15 +23,15 @@ interface CreatePublicationInput {
   projectId:   string;
   authorIds?:  string[];
   userId?:     string;
-  userRole?:   string;
 }
 
 const PUBLICATION_INCLUDE = {
   project: { select: { id: true, title: true, area: true, category: true, status: true, ownerId: true } },
-  authors: { select: { id: true, name: true, email: true, avatar: true, department: true } },
-  user:    { select: { id: true, name: true, email: true, avatar: true } },
+  authors: { select: { id: true, name: true, avatar: true, department: true } }, // A4: sem e-mail
+  user:    { select: { id: true, name: true, avatar: true } },
 } as const;
 
+// body é HTML: o chamador escapa todo texto de usuário com escapeHtml (A5).
 async function sendPublicationEmail(to: string, name: string, subject: string, body: string) {
   try {
     await resend.emails.send({
@@ -60,12 +60,20 @@ export class PublicationService {
   async create(input: CreatePublicationInput) {
     const project = await prisma.project.findUnique({
       where:   { id: input.projectId },
-      include: { owner: { select: { id: true, name: true, email: true } } },
+      include: {
+        owner:   { select: { id: true, name: true, email: true } },
+        members: { where: { id: input.userId ?? "" }, select: { id: true } },
+      },
     });
     if (!project) throw new HttpError(404, "Projeto não encontrado");
 
+    const isOwner = !!input.userId && project.ownerId === input.userId;
+    if (!isOwner && project.members.length === 0) {
+      throw new HttpError(403, "Você não participa deste projeto");
+    }
+
     const authorsToConnect = input.authorIds?.map((id) => ({ id })) ?? [];
-    const approved = input.userRole === "PROFESSOR";
+    const approved = isOwner;
 
     const pub = await prisma.publication.create({
       data: {
@@ -113,7 +121,7 @@ export class PublicationService {
             sub.user.email,
             sub.user.name,
             `Nova publicação — ${project.title}`,
-            `Uma nova publicação <strong>"${pub.title}"</strong> foi adicionada ao projeto <strong>"${project.title}"</strong> que você acompanha.`,
+            `Uma nova publicação <strong>"${escapeHtml(pub.title)}"</strong> foi adicionada ao projeto <strong>"${escapeHtml(project.title)}"</strong> que você acompanha.`,
           );
         }
       }
@@ -153,7 +161,11 @@ export class PublicationService {
     });
   }
 
-  async getPending(projectId: string, userId?: string) {
+  async getPending(projectId: string, userId: string) {
+    // A1: só o dono (quem aprova) vê pendentes; 404 igual para inexistente e alheio
+    const project = await prisma.project.findFirst({ where: { id: projectId, ownerId: userId }, select: { id: true } });
+    if (!project) throw new HttpError(404, "Projeto não encontrado");
+
     return prisma.publication.findMany({
       where:   { projectId, approved: false, revisionRequested: false },
       include: PUBLICATION_INCLUDE,
@@ -203,7 +215,7 @@ export class PublicationService {
           pub.user.email,
           pub.user.name,
           `Publicação aprovada — ${pub.project.title}`,
-          `Sua publicação <strong>"${pub.title}"</strong> foi <strong style="color:#16a34a">aprovada</strong> pelo professor responsável pelo projeto <strong>"${pub.project.title}"</strong>.`,
+          `Sua publicação <strong>"${escapeHtml(pub.title)}"</strong> foi <strong style="color:#16a34a">aprovada</strong> pelo professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.`,
         );
       }
     }
@@ -241,7 +253,7 @@ export class PublicationService {
           sub.user.email,
           sub.user.name,
           `Nova publicação — ${pub.project.title}`,
-          `Uma nova publicação <strong>"${pub.title}"</strong> foi adicionada ao projeto <strong>"${pub.project.title}"</strong> que você acompanha.`,
+          `Uma nova publicação <strong>"${escapeHtml(pub.title)}"</strong> foi adicionada ao projeto <strong>"${escapeHtml(pub.project.title)}"</strong> que você acompanha.`,
         );
       }
     }
@@ -296,7 +308,7 @@ export class PublicationService {
           recipient.name,
           `Sugestões de revisão — ${pub.title}`,
           `
-            <p style="margin-bottom: 16px;">O professor responsável pelo projeto <strong>"${pub.project.title}"</strong> enviou sugestões de revisão para sua publicação <strong>"${pub.title}"</strong>:</p>
+            <p style="margin-bottom: 16px;">O professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong> enviou sugestões de revisão para sua publicação <strong>"${escapeHtml(pub.title)}"</strong>:</p>
             <div style="background: #fefce8; border-left: 4px solid #ca8a04; padding: 12px 16px; margin-bottom: 20px; border-radius: 4px; font-style: italic; color: #854d0e;">
               ${escapeHtml(suggestion).replace(/\n/g, '<br/>')}
             </div>
@@ -346,7 +358,7 @@ export class PublicationService {
         pub.user.email,
         pub.user.name,
         `Publicação recusada — ${pub.project.title}`,
-        `Sua publicação <strong>"${pub.title}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo professor responsável pelo projeto <strong>"${pub.project.title}"</strong>.${reason ? `<br/><br/><strong>Motivo:</strong> ${reason}` : ""}`,
+        `Sua publicação <strong>"${escapeHtml(pub.title)}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.${reason ? `<br/><br/><strong>Motivo:</strong> ${escapeHtml(reason)}` : ""}`,
       );
     }
 
@@ -360,12 +372,16 @@ export class PublicationService {
     return { message: "Publicação recusada e removida" };
   }
 
-  async getById(id: string) {
+  async getById(id: string, userId?: string) {
     const pub = await prisma.publication.findUnique({
       where:   { id },
       include: PUBLICATION_INCLUDE,
     });
-    if (!pub) throw new HttpError(404, "Publicação não encontrada");
+    // A2: não aprovada só para quem pode apagá-la (dono do projeto, criador, co-autor); 404 igual para os demais
+    const canSeeUnapproved = !!userId && !!pub && (
+      pub.project.ownerId === userId || pub.userId === userId || pub.authors.some((a) => a.id === userId)
+    );
+    if (!pub || (!pub.approved && !canSeeUnapproved)) throw new HttpError(404, "Publicação não encontrada");
     return pub;
   }
 
@@ -398,6 +414,7 @@ export class PublicationService {
     });
 
     invalidateByPrefix("publications:list");
+    if (pub.approved) await DashboardService.invalidateSubscribers(pub.projectId); // NEW-6
     sseManager.broadcast("global_publications_updated", { projectId: pub.projectId });
 
     // Invalida o cache do dashboard
@@ -430,6 +447,20 @@ export class PublicationService {
 
     const { authorIds, projectId, ...fields } = input;
 
+    // Troca de projeto exige vínculo com o destino; aprovação só se for dono (C2).
+    let newProjectApproved: boolean | undefined;
+    if (projectId !== undefined && projectId !== pub.projectId) {
+      const target = await prisma.project.findUnique({
+        where:  { id: projectId },
+        select: { ownerId: true, members: { where: { id: userId }, select: { id: true } } },
+      });
+      if (!target) throw new HttpError(404, "Projeto não encontrado");
+      newProjectApproved = target.ownerId === userId;
+      if (!newProjectApproved && target.members.length === 0) {
+        throw new HttpError(403, "Você não participa deste projeto");
+      }
+    }
+
     const data: Record<string, unknown> = {};
     if (fields.title      !== undefined) data.title      = fields.title;
     if (fields.abstract   !== undefined) data.abstract   = fields.abstract;
@@ -444,6 +475,16 @@ export class PublicationService {
     if (fields.references !== undefined) data.references = fields.references ?? [];
     if (projectId         !== undefined) data.projectId  = projectId;
 
+    if (newProjectApproved !== undefined) data.approved = newProjectApproved;
+
+    // A3: edição de publicação aprovada por quem não é dono do projeto volta para revisão.
+    const isProjectOwner = pub.project?.ownerId === userId;
+    const hasChanges = Object.keys(data).length > 0 || authorIds !== undefined;
+    const sentBackToReview =
+      pub.approved && !isProjectOwner && newProjectApproved === undefined && hasChanges;
+    if (sentBackToReview) data.approved = false;
+
+    // Precisa vir depois da regra C2: publicação em revisão sempre volta a pendente.
     if (wasRevisionRequested) {
       data.revisionRequested = false;
       data.approved          = false;
@@ -467,15 +508,19 @@ export class PublicationService {
       include: PUBLICATION_INCLUDE,
     });
 
+    invalidateByPrefix("publications:list");
+    if (pub.approved) await DashboardService.invalidateSubscribers(pub.projectId); // NEW-6
     sseManager.broadcast("global_publications_updated", { projectId: updated.projectId });
 
-    // Notifica o professor que o aluno resubmeteu
-    if (wasRevisionRequested && pub.project?.ownerId && pub.project.ownerId !== userId) {
+    // Notifica o professor que o aluno resubmeteu ou editou uma publicação aprovada (A3)
+    if ((wasRevisionRequested || sentBackToReview) && pub.project?.ownerId && pub.project.ownerId !== userId) {
       const authorName = pub.user?.name ?? "O aluno";
       await NotificationService.create({
         userId:    pub.project.ownerId,
         type:      "PUBLICATION_PENDING",
-        message:   `${authorName} revisou a publicação "${pub.title}" e resubmeteu para aprovação.`,
+        message:   wasRevisionRequested
+          ? `${authorName} revisou a publicação "${pub.title}" e resubmeteu para aprovação.`
+          : `A publicação aprovada "${pub.title}" foi editada e voltou para aprovação.`,
         projectId: pub.projectId ?? undefined,
       });
       const owner = await prisma.user.findUnique({
@@ -486,8 +531,10 @@ export class PublicationService {
         await sendPublicationEmail(
           owner.email,
           owner.name,
-          `Publicação revisada aguardando aprovação — ${pub.project.title}`,
-          `${authorName} revisou a publicação <strong>"${pub.title}"</strong> e resubmeteu para aprovação no projeto <strong>"${pub.project.title}"</strong>.`,
+          `Publicação ${wasRevisionRequested ? "revisada" : "editada"} aguardando aprovação — ${pub.project.title}`,
+          wasRevisionRequested
+            ? `${escapeHtml(authorName)} revisou a publicação <strong>"${escapeHtml(pub.title)}"</strong> e resubmeteu para aprovação no projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.`
+            : `A publicação aprovada <strong>"${escapeHtml(pub.title)}"</strong> do projeto <strong>"${escapeHtml(pub.project.title)}"</strong> foi editada e voltou para aprovação.`,
         );
       }
     }

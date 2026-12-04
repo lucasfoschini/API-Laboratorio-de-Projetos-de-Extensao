@@ -103,8 +103,9 @@ userRoutes.get("/:id", optionalAuthMiddleware, async (req, res, next) => {
       where: { id: String(req.params.id) },
       select: {
         ...USER_SELECT,
+        phone: !!req.user, // A4: telefone só com login; e-mail público por decisão (D9)
         _count: {
-          select: { ownedProjects: true, memberProjects: true, publications: true },
+          select: { ownedProjects: true, memberProjects: true, publications: { where: { approved: true } } }, // NEW-5
         },
         // ✅ Projetos criados pelo usuário
         ownedProjects: {
@@ -132,6 +133,7 @@ userRoutes.get("/:id", optionalAuthMiddleware, async (req, res, next) => {
         },
         // ✅ Publicações do usuário
         publications: {
+          where: { approved: true }, // NEW-5: perfil público só com aprovadas
           select: {
             id: true, title: true, abstract: true, type: true,
             year: true, journal: true, doi: true, tags: true, createdAt: true,

@@ -54,8 +54,9 @@ export class AuthController {
     } catch (error) { next(error); }
   }
 
-  async logout(_req: Request, res: Response, _next: NextFunction): Promise<void> {
+  async logout(req: Request, res: Response, _next: NextFunction): Promise<void> {
     try {
+      await authService.logout(req.cookies?.["labativo_refresh_token"] ?? req.body?.refreshToken);
       res.clearCookie("labativo_access_token",  { path: "/", sameSite: "strict", secure: env.NODE_ENV === "production" });
       res.clearCookie("labativo_refresh_token", { path: "/", sameSite: "strict", secure: env.NODE_ENV === "production" });
       res.status(200).json({ message: "Logout realizado com sucesso." });

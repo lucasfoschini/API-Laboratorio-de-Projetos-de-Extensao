@@ -10,7 +10,6 @@ export class PublicationController {
       const pub = await publicationService.create({
         ...req.body,
         userId:   req.user.id,
-        userRole: req.user.role,
       });
       res.status(201).json(pub);
     } catch (error) { next(error); }
@@ -35,7 +34,7 @@ export class PublicationController {
 
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const pub = await publicationService.getById(req.params.id as string);
+      const pub = await publicationService.getById(req.params.id as string, req.user?.id);
       res.status(200).json(pub);
     } catch (error) { next(error); }
   }
@@ -43,7 +42,7 @@ export class PublicationController {
   async getPending(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
-      const pubs = await publicationService.getPending(req.params.projectId as string);
+      const pubs = await publicationService.getPending(req.params.projectId as string, req.user.id);
       res.status(200).json(pubs);
     } catch (error) { next(error); }
   }

@@ -83,6 +83,7 @@ model User {
   ownedProjects    Project[]       @relation("ProjectOwner")
   memberProjects   Project[]       @relation("ProjectMembers")
   memberRequests   MemberRequest[]
+  memberRequestRejections MemberRequestRejection[]
   subscriptions    Subscription[]
   activities       Activity[]      @relation("ActivityResponsibles")
   posts            Post[]
@@ -90,6 +91,7 @@ model User {
   createdPubs      Publication[]   @relation("PublicationCreator")
   notifications    Notification[]
   passwordResetTokens PasswordResetToken[]
+  sessions            Session[]
 }
 
 model Project {
@@ -119,6 +121,7 @@ model Project {
 
   members        User[]          @relation("ProjectMembers")
   memberRequests MemberRequest[]
+  memberRequestRejections MemberRequestRejection[]
   subscriptions  Subscription[]
   activities     Activity[]
   publications   Publication[]
@@ -147,6 +150,19 @@ model MemberRequest {
   @@index([projectId, status])    // requests de um projeto filtradas por status
   @@index([userId])               // requests de um usuário
   @@index([userId, status])       // requests pendentes de um usuário (dashboard)
+}
+
+// A8: histórico de recusas de pedido de entrada; o usuário não apaga (limite de 3 por projeto)
+model MemberRequestRejection {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  projectId String
+  userId    String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, userId])
 }
 
 // ─── Inscrição para acompanhar atualizações ───────────────────────────────────
@@ -276,4 +292,17 @@ model PasswordResetToken {
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// A6: sessão de login; o refresh token carrega o id (sid). Logout revoga uma; reset de senha revoga todas.
+model Session {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

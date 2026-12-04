@@ -1,15 +1,15 @@
 import { Router, Request, Response, NextFunction } from "express";
-import { authMiddleware } from "../../middlewares/auth.middleware";
+import { authMiddleware, optionalAuthMiddleware } from "../../middlewares/auth.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import { PublicationController } from "./publication.controller";
-import { createPublicationSchema, publicationIdParamSchema, updatePublicationSchema } from "./publication.validation";
+import { createPublicationSchema, publicationIdParamSchema, suggestPublicationSchema, updatePublicationSchema } from "./publication.validation";
 
 const controller = new PublicationController();
 
 export const publicationRoutes = Router();
 
 publicationRoutes.get("/",    (req: Request, res: Response, next: NextFunction) => controller.getAll(req, res, next));
-publicationRoutes.get("/:id", validate(publicationIdParamSchema), (req: Request, res: Response, next: NextFunction) => controller.getById(req, res, next));
+publicationRoutes.get("/:id", optionalAuthMiddleware, validate(publicationIdParamSchema), (req: Request, res: Response, next: NextFunction) => controller.getById(req, res, next));
 
 // Publicações pendentes de um projeto
 publicationRoutes.get(
@@ -35,7 +35,7 @@ publicationRoutes.patch(
 // Professor envia sugestões ao autor
 publicationRoutes.post(
   "/:id/suggest",
-  authMiddleware, validate(publicationIdParamSchema),
+  authMiddleware, validate(suggestPublicationSchema),
   (req: Request, res: Response, next: NextFunction) => controller.suggest(req, res, next),
 );
 

@@ -1,6 +1,11 @@
 import { prisma } from "../../config/prisma";
 import { cached, invalidateByPrefix } from "../../config/cache";
 
+const PUB_ACTIVITY_SELECT = {
+  id: true, title: true, projectId: true, createdAt: true,
+  project: { select: { id: true, title: true } },
+} as const;
+
 export class DashboardService {
   async overview(userId: string) {
     // Cache por usuário — 30 segundos
@@ -58,7 +63,7 @@ export class DashboardService {
           }),
           prisma.publication.findMany({
             where: { OR: projectFilters.map(f => ({ ...f, approved: true })) },
-            include: { project: { select: { id: true, title: true } } },
+            select: PUB_ACTIVITY_SELECT, // NEW-6: só o que o Navbar usa
             orderBy: { createdAt: "desc" },
             take: 10,
           }),
@@ -78,6 +83,14 @@ export class DashboardService {
   static invalidateUser(userId: string) {
     invalidateByPrefix(`dashboard:overview:${userId}`);
     invalidateByPrefix(`dashboard:notif:${userId}`);
+  }
+
+  // NEW-6: quando uma publicação aprovada sai do ar (volta para revisão ou é apagada), os inscritos
+  // não podem continuar vendo-a no cache de atividade.
+  static async invalidateSubscribers(projectId: string | null | undefined) {
+    if (!projectId) return;
+    const subs = await prisma.subscription.findMany({ where: { projectId }, select: { userId: true } });
+    subs.forEach((s) => DashboardService.invalidateUser(s.userId));
   }
 
   async stats(userId: string) {
@@ -177,7 +190,7 @@ export class DashboardService {
       }),
       prisma.publication.findMany({
         where: { OR: projectFilters.map(f => ({ ...f, approved: true })) },
-        include: { project: { select: { id: true, title: true } } },
+        select: PUB_ACTIVITY_SELECT, // NEW-6
         orderBy: { createdAt: "desc" },
         take: 10,
       }),

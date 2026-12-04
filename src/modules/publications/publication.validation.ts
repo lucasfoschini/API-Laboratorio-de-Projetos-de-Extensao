@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Helper: aceita URL válida, string vazia ou null/undefined
 const optionalUrl = z.union([
-  z.string().url("URL inválida"),
+  z.string().url("Informe um link válido (começando com https://)."),
   z.literal(""),
   z.null(),
 ]).optional();
@@ -14,7 +14,7 @@ export const createPublicationSchema = z.object({
     abstract:   z.string().trim().min(10, "O resumo deve ter pelo menos 10 caracteres."),
     content:    z.string().optional(),
     type:       z.nativeEnum(PublicationType),
-    year:       z.coerce.number().int().min(1900).max(2100),
+    year:       z.coerce.number().int("Informe um ano válido.").min(1900, "O ano deve estar entre 1900 e 2100.").max(2100, "O ano deve estar entre 1900 e 2100."),
     journal:    z.string().optional(),
     doi:        z.string().optional(),
     zenodoLink: optionalUrl,
@@ -37,7 +37,7 @@ export const updatePublicationSchema = z.object({
     abstract:   z.string().trim().min(10, "O resumo deve ter pelo menos 10 caracteres.").optional(),
     content:    z.string().nullable().optional(),
     type:       z.nativeEnum(PublicationType).optional(),
-    year:       z.coerce.number().int().min(1900).max(2100).optional(),
+    year:       z.coerce.number().int("Informe um ano válido.").min(1900, "O ano deve estar entre 1900 e 2100.").max(2100, "O ano deve estar entre 1900 e 2100.").optional(),
     journal:    z.string().nullable().optional(),
     doi:        z.string().nullable().optional(),
     zenodoLink: optionalUrl,

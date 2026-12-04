@@ -80,6 +80,8 @@ app.use("/auth/forgot-password", authLimiter);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.use(routes);
+// Rota inexistente: JSON em português, e não a página HTML padrão do Express.
+app.use((_req, res) => { res.status(404).json({ message: "Endereço não encontrado." }); });
 app.use(errorHandler);
 
 export { app };

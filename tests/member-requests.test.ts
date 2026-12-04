@@ -161,7 +161,7 @@ describe("member-requests: limite de 3 recusas", () => {
     expect((await join(s.project.id, s.student)).status).toBe(429);
   });
 
-  test.failing("A8: apagar notificações não zera o limite de 3 recusas", async () => {
+  it("A8: apagar notificações não zera o limite de 3 recusas (spec 007)", async () => {
     const s = await scene();
     await rejectOnce(s);
     await rejectOnce(s);

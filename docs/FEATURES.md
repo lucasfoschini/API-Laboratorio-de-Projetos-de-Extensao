@@ -75,7 +75,7 @@ Legenda de auth: **—** pública · **opc** autenticação opcional · **sim** 
 
 ## Entidades (Prisma)
 
-User · Project · MemberRequest · Subscription · Post · Media · Publication · Activity · Notification · PasswordResetToken.
+User · Project · MemberRequest · MemberRequestRejection · Subscription · Post · Media · Publication · Activity · Notification · PasswordResetToken.
 Enums: `Role`, `ProjectCategory`, `ProjectStatus`, `ProjectArea`, `MemberRequestStatus`, `PublicationType`, `MediaType`.
 Migrations: 15, de 2026-02-28 a 2026-07-23 (`prisma/migrations/`).
 
@@ -83,7 +83,7 @@ Migrations: 15, de 2026-02-28 a 2026-07-23 (`prisma/migrations/`).
 
 - **Status do projeto:** `ABERTO` → `EM_ANDAMENTO` → `FINALIZADO`. Ao aprovar a última vaga, o projeto passa para `EM_ANDAMENTO` automaticamente.
 - **Vagas:** a aprovação de uma solicitação é recusada com 409 quando não há vaga.
-- **Recusas:** depois de 3 recusas no mesmo projeto, o usuário não pode pedir de novo (429). A contagem usa as notificações `REQUEST_REJECTED` (ver BASELINE A8).
+- **Recusas:** depois de 3 recusas no mesmo projeto, o usuário não pode pedir de novo (429). A contagem usa a tabela `MemberRequestRejection`, que o usuário não apaga (spec 007).
 - **Publicações:**
   - Autor PROFESSOR: nasce aprovada. Autor ALUNO: nasce pendente.
   - O dono do projeto aprova, recusa ou envia sugestões.

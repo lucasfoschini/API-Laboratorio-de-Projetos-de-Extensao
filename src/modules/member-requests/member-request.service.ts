@@ -68,13 +68,7 @@ export class MemberRequestService {
 
     let result;
     if (currentRequest?.status === MemberRequestStatus.REJECTED) {
-      const rejectionCount = await prisma.notification.count({
-        where: {
-          userId,
-          projectId,
-          type: "REQUEST_REJECTED",
-        },
-      });
+      const rejectionCount = await prisma.memberRequestRejection.count({ where: { userId, projectId } }); // A8
 
       if (rejectionCount >= 3) {
         throw new HttpError(429, "Você já foi recusado 3 vezes neste projeto e não pode solicitar novamente");
@@ -158,6 +152,11 @@ export class MemberRequestService {
         data:    { status },
         include: INCLUDE,
       });
+
+      // A8: a recusa fica registrada fora das notificações, que o usuário pode apagar.
+      if (status === MemberRequestStatus.REJECTED) {
+        await tx.memberRequestRejection.create({ data: { projectId: req.projectId, userId: req.userId } });
+      }
 
       if (status === MemberRequestStatus.APPROVED) {
         await tx.project.update({

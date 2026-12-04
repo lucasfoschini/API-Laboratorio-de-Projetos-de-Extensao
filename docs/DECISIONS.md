@@ -53,3 +53,16 @@ Nova decisão: acrescente uma seção com o próximo número.
 
 - **Decisão (Lucas, 2026-12-04, spec 010):** tabela `Session`; o refresh JWT carrega o `sid`. Logout revoga a sessão daquele navegador; reset de senha revoga todas. Sem rotação do refresh, para não derrubar várias abas que renovam ao mesmo tempo. O access token continua stateless e vale até expirar (`JWT_EXPIRES_IN`). No deploy, refresh tokens antigos (sem `sid`) deixam de valer: todos fazem login de novo uma vez.
 - **Consequência:** um refresh roubado vale até o logout, o reset de senha ou 7 dias sem uso. Mantenha `JWT_EXPIRES_IN` curto (15m).
+
+## D11 — Em revisão, o professor responsável só sugere
+
+- **Decisão (Lucas, 2026-12-04, spec 013):** enquanto a publicação está em revisão (pendente ou com sugestão aberta), o dono do projeto não edita, mesmo sendo coautor: só envia sugestões, aprova ou recusa (`PATCH /publications/:id` → 403). Depois de aprovada, ele edita normalmente como coautor. Exceção: publicação criada por ele mesmo. Quem envia a sugestão não a recebe.
+- **Motivo:** a edição do professor coautor virava reenvio e a publicação voltava para a fila dele mesmo (BUG-04). Editar na revisão era redundante com sugerir. A política de aprovação (C2) não mudou.
+
+## D13 — Tags separadas por ponto
+
+- **Decisão (Lucas, 2026-12-04):** o usuário separa tags por ponto ("robótica. sensores. CLP"), como pedido pelo dono do produto. O front usa `parseTags`/`joinTags` (`lib/utils.ts`): ponto no fim de palavra separa, ponto dentro da palavra (`Node.js`) não, vírgula também é aceita. A IA devolve as tags separadas por ". ". A API continua recebendo `tags: string[]`.
+
+## D12 — Formato de erro de validação
+
+- **Decisão (2026-12-04, spec 015):** `fieldErrors` é indexado pelo nome do campo (`abstract`, `escopo`), e não por `body`. `message` traz o primeiro erro em português. A estrutura `{ message, errors: { fieldErrors, formErrors } }` se mantém. O front centraliza a leitura em `lib/api/errors.ts`.

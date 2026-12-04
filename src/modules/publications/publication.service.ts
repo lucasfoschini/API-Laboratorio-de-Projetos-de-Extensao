@@ -288,11 +288,12 @@ export class PublicationService {
 
     sseManager.broadcast("global_publications_updated", { projectId: pub.projectId });
 
-    // Notifica e envia e-mail para o criador e autores
+    // Notifica e envia e-mail para o criador e autores, exceto quem sugeriu
+    // (BUG-04: o professor coautor não recebe a própria sugestão).
     const recipients = [
       ...(pub.user ? [pub.user] : []),
       ...pub.authors.filter((a) => a.id !== pub.userId),
-    ].filter((r, i, arr) => arr.findIndex(x => x.id === r.id) === i);
+    ].filter((r, i, arr) => arr.findIndex(x => x.id === r.id) === i && r.id !== userId);
 
     for (const recipient of recipients) {
       await NotificationService.create({
@@ -443,7 +444,16 @@ export class PublicationService {
       throw new HttpError(403, "Sem permissão para editar esta publicação");
     }
 
-    const wasRevisionRequested = (pub as any).revisionRequested === true;
+    // BUG-04 / D11 (Lucas): em revisão (pendente ou com sugestão aberta), o professor responsável pelo
+    // projeto só sugere, aprova ou recusa, mesmo sendo coautor. Editar fica para os autores; ele volta a
+    // editar depois de aprovada. Isso evita que a edição dele vire um "reenvio" para a própria fila.
+    const inReview = !pub.approved || pub.revisionRequested;
+    if (pub.project?.ownerId === userId && !isCreator && inReview) {
+      throw new HttpError(403, "Durante a revisão, o professor responsável só pode enviar sugestões, aprovar ou recusar a publicação.");
+    }
+
+    // Aqui quem edita nunca é o dono em revisão: sugestão pendente + edição = reenvio dos autores.
+    const isResubmission = pub.revisionRequested === true;
 
     const { authorIds, projectId, ...fields } = input;
 
@@ -484,8 +494,8 @@ export class PublicationService {
       pub.approved && !isProjectOwner && newProjectApproved === undefined && hasChanges;
     if (sentBackToReview) data.approved = false;
 
-    // Precisa vir depois da regra C2: publicação em revisão sempre volta a pendente.
-    if (wasRevisionRequested) {
+    // Precisa vir depois da regra C2: reenvio de publicação em revisão volta a pendente.
+    if (isResubmission) {
       data.revisionRequested = false;
       data.approved          = false;
 
@@ -513,12 +523,12 @@ export class PublicationService {
     sseManager.broadcast("global_publications_updated", { projectId: updated.projectId });
 
     // Notifica o professor que o aluno resubmeteu ou editou uma publicação aprovada (A3)
-    if ((wasRevisionRequested || sentBackToReview) && pub.project?.ownerId && pub.project.ownerId !== userId) {
+    if ((isResubmission || sentBackToReview) && pub.project?.ownerId && pub.project.ownerId !== userId) {
       const authorName = pub.user?.name ?? "O aluno";
       await NotificationService.create({
         userId:    pub.project.ownerId,
         type:      "PUBLICATION_PENDING",
-        message:   wasRevisionRequested
+        message:   isResubmission
           ? `${authorName} revisou a publicação "${pub.title}" e resubmeteu para aprovação.`
           : `A publicação aprovada "${pub.title}" foi editada e voltou para aprovação.`,
         projectId: pub.projectId ?? undefined,
@@ -531,8 +541,8 @@ export class PublicationService {
         await sendPublicationEmail(
           owner.email,
           owner.name,
-          `Publicação ${wasRevisionRequested ? "revisada" : "editada"} aguardando aprovação — ${pub.project.title}`,
-          wasRevisionRequested
+          `Publicação ${isResubmission ? "revisada" : "editada"} aguardando aprovação — ${pub.project.title}`,
+          isResubmission
             ? `${escapeHtml(authorName)} revisou a publicação <strong>"${escapeHtml(pub.title)}"</strong> e resubmeteu para aprovação no projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.`
             : `A publicação aprovada <strong>"${escapeHtml(pub.title)}"</strong> do projeto <strong>"${escapeHtml(pub.project.title)}"</strong> foi editada e voltou para aprovação.`,
         );

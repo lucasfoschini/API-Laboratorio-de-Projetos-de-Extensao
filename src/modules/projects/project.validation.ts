@@ -3,8 +3,8 @@ import { z } from "zod";
 
 export const createProjectSchema = z.object({
   body: z.object({
-    title:               z.string().min(5).max(120),
-    description:         z.string().min(20),
+    title:               z.string().trim().min(5, "O título deve ter pelo menos 5 caracteres.").max(120, "O título deve ter no máximo 120 caracteres."),
+    description:         z.string().trim().min(20, "A descrição deve ter pelo menos 20 caracteres."),
     area:                z.nativeEnum(ProjectArea),
     areas:               z.array(z.string()).optional(),
     vacancies:           z.coerce.number().int().min(1).max(100),
@@ -13,9 +13,9 @@ export const createProjectSchema = z.object({
     endDate:             z.string().datetime({ offset: true }).optional(),
     applicationDeadline: z.string().datetime({ offset: true }).optional(),
     coverImage:          z.string().url().optional(),
-    tempo:               z.string().min(1),
+    tempo:               z.string().trim().min(1, "Informe o tempo estimado do projeto."),
     custo:               z.coerce.number().nonnegative().default(0),
-    escopo:              z.string().min(5),
+    escopo:              z.string().trim().min(5, "O escopo detalhado deve ter pelo menos 5 caracteres."),
     contactEmail:        z.string().email().optional(),
     contactInfo:         z.string().optional(),
     memberIds:           z.array(z.string().uuid()).optional(),
@@ -25,8 +25,8 @@ export const createProjectSchema = z.object({
 export const updateProjectSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
   body: z.object({
-    title:               z.string().min(5).max(120).optional(),
-    description:         z.string().min(20).optional(),
+    title:               z.string().trim().min(5, "O título deve ter pelo menos 5 caracteres.").max(120, "O título deve ter no máximo 120 caracteres.").optional(),
+    description:         z.string().trim().min(20, "A descrição deve ter pelo menos 20 caracteres.").optional(),
     area:                z.nativeEnum(ProjectArea).optional(),
     areas:               z.array(z.string()).optional(),
     status:              z.nativeEnum(ProjectStatus).optional(),

@@ -11,7 +11,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   const token = cookieToken ?? headerToken;
 
   if (!token) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." });
     return;
   }
 
@@ -27,7 +27,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 
     next();
   } catch {
-    res.status(401).json({ message: "Invalid or expired token" });
+    res.status(401).json({ message: "Sua sessão expirou. Entre novamente." });
   }
 }
 

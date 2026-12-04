@@ -15,3 +15,6 @@ process.env.BCRYPT_SALT_ROUNDS = "10";
 process.env.RATE_LIMIT_WINDOW_MS = "900000";
 process.env.RATE_LIMIT_MAX = "1000000";
 process.env.AUTH_RATE_LIMIT_MAX = "1000000";
+process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
+process.env.CLOUDINARY_API_KEY = "123456789012345";
+process.env.CLOUDINARY_API_SECRET = "test-cloudinary-secret-fake";

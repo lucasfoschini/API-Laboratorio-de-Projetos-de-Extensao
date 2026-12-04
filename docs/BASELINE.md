@@ -16,7 +16,7 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 |---|---|---|---|
 | C1 [P] | Cadastro aceita `role`: qualquer pessoa vira PROFESSOR. | `src/modules/auth/auth.validation.ts:16`, `auth.service.ts:58`; o front envia `role` em `app/auth/register/page.tsx:37` | **aceito como regra de negócio** (L1 respondida em 2026-12-03; ver DECISIONS D8). Consequência: nenhuma regra pode confiar em `role === PROFESSOR` como prova de confiança. |
 | C2 [P] | Publicação não exige que o autor seja membro do projeto e é aprovada na hora se o autor é PROFESSOR. Como o papel PROFESSOR é autodeclarado (D8), qualquer pessoa publica conteúdo aprovado em qualquer projeto. | `src/modules/publications/publication.service.ts:60-68` | **corrigido** (spec `docs/specs/001-c2-publicacao-exige-vinculo.md`; testes `C2/*` em `tests/publications.test.ts`; commit `ec19a43`) |
-| C3 [P] | `.env`/`.env.local` do front foi versionado e enviado ao GitHub. Tratar como vazado e rotacionar. | `labex-front`, commits `d53fcb1`, `7b9bcaf`, `888b345` | aberto (ação do Lucas) |
+| C3 [P] | `.env`/`.env.local` do front foi versionado e enviado ao GitHub. Tratar como vazado e rotacionar. | `labex-front`, commits `d53fcb1`, `7b9bcaf`, `888b345` | **sem impacto** (Lucas, 2026-12-04): o arquivo só tinha `NEXT_PUBLIC_API_URL=localhost`, que não é segredo |
 
 ## Altos
 
@@ -28,9 +28,9 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | **corrigido** (spec 005; testes `A4/AC-*`). E-mail no perfil continua público por decisão (D9); telefone só com login. |
 | A5 [P] | HTML injection em e-mails: `title`, `reason`, nomes entram sem escape. | `publication.service.ts:116,206,244,299,349,490`; `member-request.service.ts:107,204,219` | **corrigido** (spec 006; testes `tests/emails.test.ts`), junto com NEW-7 |
 | A6 [P] | Sessões não revogáveis (ver D2): refresh stateless, logout só limpa cookie, reset de senha não derruba sessões. | `auth.service.ts:95-114`, `auth.routes.ts:22-27` | **corrigido** (spec 010; tabela `Session`, testes `A6/AC-*`). Access token segue válido até expirar (decisão). |
-| A7 [P] | Upload unsigned no Cloudinary com preset e cloud name fixos; limites só no cliente. | `labex-front/components/ui/ImageUpload.tsx:8-9,54` | aberto |
+| A7 [P] | Upload unsigned no Cloudinary com preset e cloud name fixos; limites só no cliente. | `labex-front/components/ui/ImageUpload.tsx:8-9,54` | **corrigido** (spec 012; upload assinado pela API, testes `tests/uploads.test.ts`). Depende de configurar as variáveis no Render e trocar o preset para Signed |
 | A8 [P] | Limite de 3 recusas burlável: conta notificações, que o próprio usuário apaga com `DELETE /notifications/read`. | `member-request.service.ts:70-78` | **corrigido** (spec 007; tabela `MemberRequestRejection` com migration e backfill; teste `A8`) |
-| A9 [P] | Front sem headers de segurança (CSP, HSTS, X-Frame-Options) e com `X-Powered-By`. | `labex-front/next.config.js` | **corrigido parcialmente** (spec 008; front `fix/a9-headers-seguranca`): headers e CSP mínima aplicados; CSP completa em Report-Only até validar em produção |
+| A9 [P] | Front sem headers de segurança (CSP, HSTS, X-Frame-Options) e com `X-Powered-By`. | `labex-front/next.config.js` | **corrigido parcialmente** (spec 008; front `fix/a9-headers-seguranca`): headers aplicados; CSP completa aplicada após validação em Report-Only sem violações (front `fix/csp-enforce`). Resta `unsafe-inline` em scripts (sem nonce) |
 
 ## Médios
 

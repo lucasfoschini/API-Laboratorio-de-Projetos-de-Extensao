@@ -21,7 +21,7 @@ São dois repositórios git independentes. A pasta que os contém não é um rep
 | API | Express 5, TypeScript 5.9 (strict), Prisma 5.22, Zod 4, bcrypt, jsonwebtoken, helmet, express-rate-limit, node-cache, Resend, `@google/generative-ai` |
 | Front | Next.js 16 (App Router; todas as páginas são Client Components), React 19, TanStack Query 5, axios, react-hook-form, Zod 3, Tailwind 3, sonner |
 | Banco | PostgreSQL. Provedor, região e backups não aparecem no código (lacuna L2 em BASELINE). |
-| Arquivos | Cloudinary, upload direto do navegador com preset unsigned |
+| Arquivos | Cloudinary, upload direto do navegador, assinado pela API (`POST /uploads/signature`) |
 | E-mail | Resend |
 | IA | Gemini (`gemini-flash-latest`), opcional |
 
@@ -45,7 +45,7 @@ Express API (Render, uma instância)
     ├─ Resend (e-mail)
     └─ Gemini (IA)
 
-Navegador → Cloudinary (upload direto, components/ui/ImageUpload.tsx)
+Navegador → Cloudinary (upload direto com assinatura da API, `uploadImage` em lib/api/axios.ts)
 ```
 
 Padrão da API: monólito modular por feature (controller → service → Prisma). Não há camada de domínio separada.
@@ -73,7 +73,7 @@ Exceções: `users/user.routes.ts` e `projects/activity.routes.ts` fazem a lógi
 
 ## Dependências externas
 
-Render, Vercel, PostgreSQL, Resend, Cloudinary (cloud name e preset fixos em `labex-front/components/ui/ImageUpload.tsx`), Gemini.
+Render, Vercel, PostgreSQL, Resend, Cloudinary (variáveis `CLOUDINARY_*` na API, spec 012), Gemini.
 
 ## Limites conhecidos de escala
 

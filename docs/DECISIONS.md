@@ -19,10 +19,10 @@ Nova decisão: acrescente uma seção com o próximo número.
 - **Decisão:** o front chama `/api/*`, e `next.config.js` reescreve para `NEXT_PUBLIC_API_URL`.
 - **Consequência:** chamadas do navegador saem para a origem do front; o SSE também passa pelo rewrite.
 
-## D4 — Upload direto ao Cloudinary com preset unsigned
+## D4 — Upload direto ao Cloudinary, assinado pela API (revisada em 2026-12-04)
 
-- **Decisão:** o navegador envia a imagem direto ao Cloudinary (preset `labex_uploads`), sem passar pela API.
-- **Consequência:** a API não valida tipo nem tamanho do arquivo; os limites dependem do preset (BASELINE A7).
+- **Decisão:** o navegador envia a imagem direto ao Cloudinary, sem passar o arquivo pela API. Desde a spec 012, cada upload exige uma assinatura de `POST /uploads/signature` (só logado; pasta `labex` e formatos `jpg,png,webp,gif` fixos). Antes era um preset unsigned.
+- **Consequência:** o tipo é limitado pela assinatura; o tamanho, pelo plano do Cloudinary e pelo navegador (A7).
 
 ## D5 — Estado em memória (cache, SSE, rate limit)
 

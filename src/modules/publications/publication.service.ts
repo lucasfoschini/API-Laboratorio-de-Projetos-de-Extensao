@@ -475,6 +475,13 @@ export class PublicationService {
 
     if (newProjectApproved !== undefined) data.approved = newProjectApproved;
 
+    // A3: edição de publicação aprovada por quem não é dono do projeto volta para revisão.
+    const isProjectOwner = pub.project?.ownerId === userId;
+    const hasChanges = Object.keys(data).length > 0 || authorIds !== undefined;
+    const sentBackToReview =
+      pub.approved && !isProjectOwner && newProjectApproved === undefined && hasChanges;
+    if (sentBackToReview) data.approved = false;
+
     // Precisa vir depois da regra C2: publicação em revisão sempre volta a pendente.
     if (wasRevisionRequested) {
       data.revisionRequested = false;
@@ -502,13 +509,15 @@ export class PublicationService {
     invalidateByPrefix("publications:list");
     sseManager.broadcast("global_publications_updated", { projectId: updated.projectId });
 
-    // Notifica o professor que o aluno resubmeteu
-    if (wasRevisionRequested && pub.project?.ownerId && pub.project.ownerId !== userId) {
+    // Notifica o professor que o aluno resubmeteu ou editou uma publicação aprovada (A3)
+    if ((wasRevisionRequested || sentBackToReview) && pub.project?.ownerId && pub.project.ownerId !== userId) {
       const authorName = pub.user?.name ?? "O aluno";
       await NotificationService.create({
         userId:    pub.project.ownerId,
         type:      "PUBLICATION_PENDING",
-        message:   `${authorName} revisou a publicação "${pub.title}" e resubmeteu para aprovação.`,
+        message:   wasRevisionRequested
+          ? `${authorName} revisou a publicação "${pub.title}" e resubmeteu para aprovação.`
+          : `A publicação aprovada "${pub.title}" foi editada e voltou para aprovação.`,
         projectId: pub.projectId ?? undefined,
       });
       const owner = await prisma.user.findUnique({
@@ -519,8 +528,10 @@ export class PublicationService {
         await sendPublicationEmail(
           owner.email,
           owner.name,
-          `Publicação revisada aguardando aprovação — ${pub.project.title}`,
-          `${authorName} revisou a publicação <strong>"${pub.title}"</strong> e resubmeteu para aprovação no projeto <strong>"${pub.project.title}"</strong>.`,
+          `Publicação ${wasRevisionRequested ? "revisada" : "editada"} aguardando aprovação — ${pub.project.title}`,
+          wasRevisionRequested
+            ? `${escapeHtml(authorName)} revisou a publicação <strong>"${escapeHtml(pub.title)}"</strong> e resubmeteu para aprovação no projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.`
+            : `A publicação aprovada <strong>"${escapeHtml(pub.title)}"</strong> do projeto <strong>"${escapeHtml(pub.project.title)}"</strong> foi editada e voltou para aprovação.`,
         );
       }
     }

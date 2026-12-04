@@ -71,7 +71,11 @@ Legenda de auth: **—** pública · **opc** autenticação opcional · **sim** 
 | `/notifications` | GET `/stream` (SSE); GET `/`; PATCH `/read-all`; PATCH `/:id/read`; DELETE `/read` | sim |
 | `/dashboard` | GET `/`, `/overview`, `/notification-summary`, `/stats`, `/projects`, `/requests/mine`, `/requests/pending`, `/subscriptions`, `/subscribed-activity` | sim |
 | `/users` | GET `/me`; PATCH `/me`; GET `/search?q=` (máx. 8 resultados); GET `/:id` (perfil) | ver `user.routes.ts` |
-| `/ai` | POST `/suggest-tags`; POST `/suggest-abstract`. Respondem 503 sem `GEMINI_API_KEY`. | sim |
+| `/ai` | POST `/suggest-tags` (até 5 tags, separadas por ". "; D13); POST `/suggest-abstract`. Corpo validado (`title` obrigatório). Erros do Gemini viram 429/502/503/504 com mensagem em português (spec 014). | sim |
+
+### Formato de erro
+
+Todas as rotas respondem erro como `{ message }`, em português. Erros de validação (400) trazem também `errors: { fieldErrors, formErrors }`, com `fieldErrors` indexado pelo nome do campo (`abstract`, `escopo`...), e `message` igual ao primeiro erro (spec 015). O front usa `lib/api/errors.ts` (`getErrorMessage`, `getFieldErrors`).
 
 ## Entidades (Prisma)
 
@@ -85,9 +89,11 @@ Migrations: 15, de 2026-02-28 a 2026-07-23 (`prisma/migrations/`).
 - **Vagas:** a aprovação de uma solicitação é recusada com 409 quando não há vaga.
 - **Recusas:** depois de 3 recusas no mesmo projeto, o usuário não pode pedir de novo (429). A contagem usa a tabela `MemberRequestRejection`, que o usuário não apaga (spec 007).
 - **Publicações:**
-  - Autor PROFESSOR: nasce aprovada. Autor ALUNO: nasce pendente.
-  - O dono do projeto aprova, recusa ou envia sugestões.
-  - Se havia sugestão pendente, editar a publicação a devolve para revisão. Sem sugestão pendente, a edição mantém o estado de aprovação (ver BASELINE A3).
+  - Criada pelo dono do projeto: nasce aprovada. Criada por qualquer outro membro (aluno ou professor): nasce pendente (C2).
+  - O dono do projeto aprova, recusa (recusar **exclui** a publicação) ou envia sugestões. A sugestão notifica criador e autores, exceto quem sugeriu.
+  - Em revisão (pendente ou com sugestão aberta), o dono do projeto não edita, mesmo coautor: só sugere, aprova ou recusa (403; D11, spec 013). Depois de aprovada, edita como coautor.
+  - Reenvio: se havia sugestão pendente, a edição pelos autores devolve a publicação para pendente e notifica o dono.
+  - Edição de publicação aprovada por quem não é dono do projeto volta para revisão (A3).
   - Listagem pública mostra só aprovadas.
 - **Posts:** só membros publicam; autor ou dono do projeto edita e apaga. Mídia enviada na edição substitui a lista anterior.
 - **Atividades:** têm vários responsáveis e prazo; `completedLate` marca conclusão após o prazo.
@@ -106,5 +112,6 @@ Migrations: 15, de 2026-02-28 a 2026-07-23 (`prisma/migrations/`).
 | `/dashboard`, `/perfil` | sim |
 | `/usuarios/[id]` | não |
 | `/acesso-negado` | não |
+| `/ajuda` (Central de Ajuda; conteúdo em `lib/help/faq.ts`) | não |
 
 O front não tem route handlers: fala com a API pelo rewrite `/api/*`.

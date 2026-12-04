@@ -65,7 +65,7 @@ export class AuthController {
 
   async updateMe(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
+      if (!req.user) { res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." }); return; }
       const user = await authService.updateMe(req.user.id, req.body);
       res.status(200).json(user);
     } catch (error) { next(error); }
@@ -89,7 +89,7 @@ export class AuthController {
 
   async me(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
+      if (!req.user) { res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." }); return; }
       const user = await authService.me(req.user.id);
       res.status(200).json(user);
     } catch (error) { next(error); }

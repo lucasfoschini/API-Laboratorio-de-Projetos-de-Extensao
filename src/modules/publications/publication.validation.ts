@@ -10,8 +10,8 @@ const optionalUrl = z.union([
 
 export const createPublicationSchema = z.object({
   body: z.object({
-    title:      z.string().min(3, "Título muito curto"),
-    abstract:   z.string().min(10, "Resumo muito curto"),
+    title:      z.string().trim().min(3, "O título deve ter pelo menos 3 caracteres."),
+    abstract:   z.string().trim().min(10, "O resumo deve ter pelo menos 10 caracteres."),
     content:    z.string().optional(),
     type:       z.nativeEnum(PublicationType),
     year:       z.coerce.number().int().min(1900).max(2100),
@@ -33,8 +33,8 @@ export const publicationIdParamSchema = z.object({
 export const updatePublicationSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
   body: z.object({
-    title:      z.string().min(3, "Título muito curto").optional(),
-    abstract:   z.string().min(10, "Resumo muito curto").optional(),
+    title:      z.string().trim().min(3, "O título deve ter pelo menos 3 caracteres.").optional(),
+    abstract:   z.string().trim().min(10, "O resumo deve ter pelo menos 10 caracteres.").optional(),
     content:    z.string().nullable().optional(),
     type:       z.nativeEnum(PublicationType).optional(),
     year:       z.coerce.number().int().min(1900).max(2100).optional(),

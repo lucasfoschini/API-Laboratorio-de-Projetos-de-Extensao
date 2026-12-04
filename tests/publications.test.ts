@@ -336,6 +336,55 @@ describe("publicações: edição e exclusão", () => {
     expect(pending.body).toHaveLength(1);
   });
 
+  // BUG-04 (spec 013): aluno cria com o professor dono do projeto como coautor.
+  async function pubWithOwnerCoauthor(s: Awaited<ReturnType<typeof scene>>) {
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
+    await prisma.publication.update({ where: { id: pub.id }, data: { authors: { connect: { id: s.owner.user.id } } } });
+    return pub;
+  }
+
+  it("BUG-04/AC-001: sugestão não notifica o próprio professor coautor; notifica o aluno", async () => {
+    const s = await scene();
+    const pub = await pubWithOwnerCoauthor(s);
+    expect((await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({ suggestion: "Melhore" })).status).toBe(200);
+    expect(await prisma.notification.count({ where: { userId: s.owner.user.id, type: "PUBLICATION_SUGGESTION" } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: s.student.user.id, type: "PUBLICATION_SUGGESTION" } })).toBe(1);
+  });
+
+  it("BUG-04/AC-002: professor coautor não edita publicação em revisão (só sugere) -> 403 e nada muda", async () => {
+    const s = await scene();
+    const pub = await pubWithOwnerCoauthor(s);
+    // pendente
+    let res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.owner.bearer).send({ title: "Ajuste do professor" });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/só pode enviar sugestões/);
+    // com sugestão aberta
+    await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({ suggestion: "Melhore" });
+    res = await api().patch(`/publications/${pub.id}`).set("Authorization", s.owner.bearer).send({ title: "Ajuste do professor" });
+    expect(res.status).toBe(403);
+    const db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.title).not.toBe("Ajuste do professor");
+    expect(db.revisionRequested).toBe(true);
+    expect(await prisma.notification.count({ where: { userId: s.student.user.id, type: "PUBLICATION_SUGGESTION" } })).toBe(1);
+    expect(await prisma.notification.count({ where: { type: "PUBLICATION_PENDING" } })).toBe(0);
+  });
+
+  it("BUG-04/AC-003: aluno reenvia -> pendente e professor notificado; professor aprova e depois, como coautor, edita mantendo aprovada", async () => {
+    const s = await scene();
+    const pub = await pubWithOwnerCoauthor(s);
+    await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({ suggestion: "Faltou a conclusão" });
+    expect((await api().patch(`/publications/${pub.id}`).set("Authorization", s.student.bearer).send({ abstract: "Resumo corrigido pelo aluno com conclusão" })).status).toBe(200);
+    let db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.revisionRequested).toBe(false);
+    expect(await prisma.notification.count({ where: { userId: s.owner.user.id, type: "PUBLICATION_PENDING" } })).toBe(1);
+
+    expect((await api().patch(`/publications/${pub.id}/approve`).set("Authorization", s.owner.bearer)).status).toBe(200);
+    expect((await api().patch(`/publications/${pub.id}`).set("Authorization", s.owner.bearer).send({ title: "Ajuste após aprovação" })).status).toBe(200);
+    db = await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } });
+    expect(db.title).toBe("Ajuste após aprovação");
+    expect(db.approved).toBe(true);
+  });
+
   it("só autor/criador edita (divergência de FEATURES.md: dono do projeto recebe 403)", async () => {
     const s = await scene();
     const pub = await createPublication({ projectId: s.project.id, author: s.student.user });

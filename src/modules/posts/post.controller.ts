@@ -6,7 +6,7 @@ const svc = new PostService();
 export class PostController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
+      if (!req.user) { res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." }); return; }
       res.status(201).json(await svc.create(req.params.id as string, req.user.id, req.body));
     } catch (e) { next(e); }
   }
@@ -22,14 +22,14 @@ export class PostController {
   }
   async delete(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
+      if (!req.user) { res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." }); return; }
       res.json(await svc.delete(req.params.postId as string, req.user.id));
     } catch (e) { next(e); }
   }
 
   async update(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.user) { res.status(401).json({ message: "Unauthorized" }); return; }
+      if (!req.user) { res.status(401).json({ message: "Sua sessão expirou ou você não está logado. Entre novamente." }); return; }
       res.json(await svc.update(req.params.postId as string, req.user.id, req.body));
     } catch (e) { next(e); }
   }

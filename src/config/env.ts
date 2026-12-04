@@ -15,6 +15,10 @@ const envSchema = z.object({
   AUTH_RATE_LIMIT_MAX:   z.coerce.number().default(10), // login/register
   RESEND_API_KEY: z.string().min(1),
   FRONTEND_URL:   z.string().url().default("http://localhost:3000"),
+  // A7: upload assinado. Opcionais: sem eles, POST /uploads/signature responde 503.
+  CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+  CLOUDINARY_API_KEY:    z.string().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().min(1).optional(),
 });
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {

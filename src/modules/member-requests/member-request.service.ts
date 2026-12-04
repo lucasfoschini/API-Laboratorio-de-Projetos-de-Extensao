@@ -7,6 +7,7 @@ import { resend } from "../../lib/mailer";
 import { escapeHtml } from "../../utils/email";
 import { sseManager } from "../../config/sse";
 
+// body é HTML: o chamador escapa todo texto de usuário com escapeHtml (A5).
 async function sendRequestEmail(to: string, name: string, subject: string, body: string) {
   try {
     await resend.emails.send({
@@ -104,7 +105,7 @@ export class MemberRequestService {
         project.owner.email,
         project.owner.name,
         `Nova solicitação de entrada — ${project.title}`,
-        `O aluno <strong>${requester?.name ?? "Alguém"}</strong> enviou uma solicitação para participar do seu projeto <strong>"${project.title}"</strong>. Você pode revisar esta solicitação no seu dashboard.`,
+        `O aluno <strong>${escapeHtml(requester?.name ?? "Alguém")}</strong> enviou uma solicitação para participar do seu projeto <strong>"${escapeHtml(project.title)}"</strong>. Você pode revisar esta solicitação no seu dashboard.`,
       );
     }
 
@@ -201,7 +202,7 @@ export class MemberRequestService {
           req.user.email,
           req.user.name,
           `Solicitação aceita — ${req.project.title}`,
-          `Sua solicitação para entrar no projeto <strong>"${req.project.title}"</strong> foi <strong style="color:#16a34a">aceita</strong>! Você já é membro do grupo.`,
+          `Sua solicitação para entrar no projeto <strong>"${escapeHtml(req.project.title)}"</strong> foi <strong style="color:#16a34a">aceita</strong>! Você já é membro do grupo.`,
         );
       }
     } else {
@@ -216,7 +217,7 @@ export class MemberRequestService {
           req.user.email,
           req.user.name,
           `Solicitação recusada — ${req.project.title}`,
-          `Sua solicitação para entrar no projeto <strong>"${req.project.title}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo responsável.`,
+          `Sua solicitação para entrar no projeto <strong>"${escapeHtml(req.project.title)}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo responsável.`,
         );
       }
     }

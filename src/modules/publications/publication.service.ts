@@ -31,6 +31,7 @@ const PUBLICATION_INCLUDE = {
   user:    { select: { id: true, name: true, avatar: true } },
 } as const;
 
+// body é HTML: o chamador escapa todo texto de usuário com escapeHtml (A5).
 async function sendPublicationEmail(to: string, name: string, subject: string, body: string) {
   try {
     await resend.emails.send({
@@ -120,7 +121,7 @@ export class PublicationService {
             sub.user.email,
             sub.user.name,
             `Nova publicação — ${project.title}`,
-            `Uma nova publicação <strong>"${pub.title}"</strong> foi adicionada ao projeto <strong>"${project.title}"</strong> que você acompanha.`,
+            `Uma nova publicação <strong>"${escapeHtml(pub.title)}"</strong> foi adicionada ao projeto <strong>"${escapeHtml(project.title)}"</strong> que você acompanha.`,
           );
         }
       }
@@ -214,7 +215,7 @@ export class PublicationService {
           pub.user.email,
           pub.user.name,
           `Publicação aprovada — ${pub.project.title}`,
-          `Sua publicação <strong>"${pub.title}"</strong> foi <strong style="color:#16a34a">aprovada</strong> pelo professor responsável pelo projeto <strong>"${pub.project.title}"</strong>.`,
+          `Sua publicação <strong>"${escapeHtml(pub.title)}"</strong> foi <strong style="color:#16a34a">aprovada</strong> pelo professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.`,
         );
       }
     }
@@ -252,7 +253,7 @@ export class PublicationService {
           sub.user.email,
           sub.user.name,
           `Nova publicação — ${pub.project.title}`,
-          `Uma nova publicação <strong>"${pub.title}"</strong> foi adicionada ao projeto <strong>"${pub.project.title}"</strong> que você acompanha.`,
+          `Uma nova publicação <strong>"${escapeHtml(pub.title)}"</strong> foi adicionada ao projeto <strong>"${escapeHtml(pub.project.title)}"</strong> que você acompanha.`,
         );
       }
     }
@@ -307,7 +308,7 @@ export class PublicationService {
           recipient.name,
           `Sugestões de revisão — ${pub.title}`,
           `
-            <p style="margin-bottom: 16px;">O professor responsável pelo projeto <strong>"${pub.project.title}"</strong> enviou sugestões de revisão para sua publicação <strong>"${pub.title}"</strong>:</p>
+            <p style="margin-bottom: 16px;">O professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong> enviou sugestões de revisão para sua publicação <strong>"${escapeHtml(pub.title)}"</strong>:</p>
             <div style="background: #fefce8; border-left: 4px solid #ca8a04; padding: 12px 16px; margin-bottom: 20px; border-radius: 4px; font-style: italic; color: #854d0e;">
               ${escapeHtml(suggestion).replace(/\n/g, '<br/>')}
             </div>
@@ -357,7 +358,7 @@ export class PublicationService {
         pub.user.email,
         pub.user.name,
         `Publicação recusada — ${pub.project.title}`,
-        `Sua publicação <strong>"${pub.title}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo professor responsável pelo projeto <strong>"${pub.project.title}"</strong>.${reason ? `<br/><br/><strong>Motivo:</strong> ${reason}` : ""}`,
+        `Sua publicação <strong>"${escapeHtml(pub.title)}"</strong> foi <strong style="color:#dc2626">recusada</strong> pelo professor responsável pelo projeto <strong>"${escapeHtml(pub.project.title)}"</strong>.${reason ? `<br/><br/><strong>Motivo:</strong> ${escapeHtml(reason)}` : ""}`,
       );
     }
 

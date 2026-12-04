@@ -9,6 +9,7 @@ import { sseManager } from "../../config/sse";
 
 const VALID_CATEGORIES = Object.values(ProjectCategory) as string[];
 
+// body é HTML: o chamador escapa todo texto de usuário com escapeHtml (A5).
 async function sendProjectEmail(to: string, name: string, subject: string, body: string) {
   try {
     await resend.emails.send({
@@ -19,7 +20,7 @@ async function sendProjectEmail(to: string, name: string, subject: string, body:
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
           <h2 style="color: #1e1e2e; margin-bottom: 8px;">LEXA — Laboratório de Extensão Ativo</h2>
           <p style="color: #555; margin-bottom: 16px;">Olá, ${escapeHtml(name)}.</p>
-          <p style="color: #333; margin-bottom: 24px;">${escapeHtml(body)}</p>
+          <p style="color: #333; margin-bottom: 24px;">${body}</p>
           <p style="color: #999; font-size: 13px; margin-top: 24px;">Este é um e-mail automático, não responda.</p>
         </div>
       `,
@@ -336,7 +337,7 @@ export class ProjectService {
         project.owner.email,
         project.owner.name,
         `Membro saiu do projeto — ${project.title}`,
-        `<strong>${member.name}</strong> saiu do projeto <strong>"${project.title}"</strong>.`,
+        `<strong>${escapeHtml(member.name)}</strong> saiu do projeto <strong>"${escapeHtml(project.title)}"</strong>.`,
       );
     }
 
@@ -389,7 +390,7 @@ export class ProjectService {
         member.email,
         member.name,
         `Você foi removido do projeto — ${project.title}`,
-        `Você foi removido do projeto <strong>"${project.title}"</strong> pelo professor responsável.`,
+        `Você foi removido do projeto <strong>"${escapeHtml(project.title)}"</strong> pelo professor responsável.`,
       );
     }
 

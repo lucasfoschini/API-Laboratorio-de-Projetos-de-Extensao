@@ -1,0 +1,2 @@
+# Falso positivo: senha fictícia de teste ("OutraSenha123"), não é segredo.
+50783a4805d3780506dabcd3c62605f354c6f18d:tests/auth.test.ts:generic-api-key:229

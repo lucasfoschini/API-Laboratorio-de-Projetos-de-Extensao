@@ -27,8 +27,8 @@ interface CreatePublicationInput {
 
 const PUBLICATION_INCLUDE = {
   project: { select: { id: true, title: true, area: true, category: true, status: true, ownerId: true } },
-  authors: { select: { id: true, name: true, email: true, avatar: true, department: true } },
-  user:    { select: { id: true, name: true, email: true, avatar: true } },
+  authors: { select: { id: true, name: true, avatar: true, department: true } }, // A4: sem e-mail
+  user:    { select: { id: true, name: true, avatar: true } },
 } as const;
 
 async function sendPublicationEmail(to: string, name: string, subject: string, body: string) {

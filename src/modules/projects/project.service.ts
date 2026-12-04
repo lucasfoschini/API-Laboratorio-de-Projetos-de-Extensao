@@ -38,8 +38,8 @@ function listInclude() {
 
 function detailInclude() {
   return {
-    owner:        { select: { id: true, name: true, email: true, avatar: true, department: true, institution: true, linkedin: true } },
-    members:      { select: { id: true, name: true, email: true, avatar: true, department: true } },
+    owner:        { select: { id: true, name: true, avatar: true, department: true, institution: true, linkedin: true } }, // A4: sem e-mail
+    members:      { select: { id: true, name: true, avatar: true, department: true } },
     _count:       { select: { members: true, subscriptions: true, posts: true } },
     publications: { where: { approved: true }, select: { id: true, title: true, type: true, year: true } }, // NEW-4: rota pública
   } as const;

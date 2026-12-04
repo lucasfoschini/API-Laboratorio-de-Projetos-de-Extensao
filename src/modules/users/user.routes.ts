@@ -103,6 +103,7 @@ userRoutes.get("/:id", optionalAuthMiddleware, async (req, res, next) => {
       where: { id: String(req.params.id) },
       select: {
         ...USER_SELECT,
+        phone: !!req.user, // A4: telefone só com login; e-mail público por decisão (D9)
         _count: {
           select: { ownedProjects: true, memberProjects: true, publications: { where: { approved: true } } }, // NEW-5
         },

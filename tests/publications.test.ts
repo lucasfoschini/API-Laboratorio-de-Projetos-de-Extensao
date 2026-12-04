@@ -194,6 +194,35 @@ describe("publicações: leitura", () => {
     expect(res.body._count.publications).toBe(1);
   });
 
+  // Spec 005 (A4): e-mail fica no perfil (decisão D9); telefone só com login; listagens sem e-mail.
+  it("A4/AC-001: GET /users/:id sem login traz e-mail e não traz telefone; com login traz os dois", async () => {
+    const s = await scene();
+    await prisma.user.update({ where: { id: s.student.user.id }, data: { phone: "11999990000" } });
+    const anon = await api().get(`/users/${s.student.user.id}`);
+    expect(anon.status).toBe(200);
+    expect(anon.body.email).toBe(s.student.user.email);
+    expect(anon.body).not.toHaveProperty("phone");
+    expect(JSON.stringify(anon.body)).not.toContain("11999990000");
+    const logged = await api().get(`/users/${s.student.user.id}`).set("Authorization", s.outsider.bearer);
+    expect(logged.body.phone).toBe("11999990000");
+  });
+
+  it("A4/AC-002: detalhe de projeto e publicações (lista e item) não trazem e-mail de dono, membro nem autor", async () => {
+    const s = await scene();
+    const pub = await createPublication({ projectId: s.project.id, author: s.student.user, approved: true });
+    const emails = [s.owner.user.email, s.student.user.email];
+    for (const req of [
+      api().get(`/projects/${s.project.id}`),
+      api().get(`/projects/${s.project.id}`).set("Authorization", s.outsider.bearer),
+      api().get("/publications"),
+      api().get(`/publications/${pub.id}`),
+    ]) {
+      const res = await req;
+      expect(res.status).toBe(200);
+      for (const e of emails) expect(JSON.stringify(res.body)).not.toContain(e);
+    }
+  });
+
   it("pending: sem sessão 401; dono vê as pendentes (exclui as em revisão)", async () => {
     const s = await scene();
     const pend = await createPublication({ projectId: s.project.id, author: s.student.user });

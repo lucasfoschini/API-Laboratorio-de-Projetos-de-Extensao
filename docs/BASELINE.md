@@ -25,7 +25,7 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | A1 [P] | IDOR: qualquer usuário logado lê as publicações pendentes de qualquer projeto, com e-mails dos autores. | `publication.service.ts:163-173` (`getPending`) | **corrigido na rota `/pending`** (spec `docs/specs/002-a1-pendentes-so-dono.md`; testes `A1/*` em `tests/publications.test.ts`). Exposição residual (NEW-4 + A2, NEW-5) fechada na spec 003 |
 | A2 [P] | `GET /publications/:id` devolve publicação não aprovada. | `publication.service.ts:363-370` | **corrigido** (spec `docs/specs/003-a2-publicacao-nao-aprovada-privada.md`; testes `A2/*`) |
 | A3 [P] | Editar o conteúdo de publicação aprovada não a devolve para revisão; só volta se havia sugestão pendente. A troca de `projectId` foi resolvida no C2. Agravante: co-autores (`authorIds`) são qualquer usuário, sem vínculo com o projeto, e ganham direito de editar conteúdo aprovado. | `publication.service.ts` (`update`) | **corrigido** (spec 004; testes `A3/AC-*`). Co-autor sem vínculo continua possível, mas a edição dele volta para revisão. |
-| A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | aberto |
+| A4 [P] | PII sem login: `GET /users/:id` usa `USER_SELECT` (e-mail, telefone); listagens públicas de projetos e publicações trazem e-mails. `USER_PUBLIC_SELECT` existe e não é usado. Impacto LGPD. | `user.routes.ts:100-105`, `project.service.ts:41-42`, `publication.service.ts:31-32` | **corrigido** (spec 005; testes `A4/AC-*`). E-mail no perfil continua público por decisão (D9); telefone só com login. |
 | A5 [P] | HTML injection em e-mails: `title`, `reason`, nomes entram sem escape. | `publication.service.ts:116,206,244,299,349,490`; `member-request.service.ts:107,204,219` | aberto |
 | A6 [P] | Sessões não revogáveis (ver D2): refresh stateless, logout só limpa cookie, reset de senha não derruba sessões. | `auth.service.ts:95-114`, `auth.routes.ts:22-27` | aberto |
 | A7 [P] | Upload unsigned no Cloudinary com preset e cloud name fixos; limites só no cliente. | `labex-front/components/ui/ImageUpload.tsx:8-9,54` | aberto |
@@ -85,4 +85,4 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 ## Ordem de correção planejada
 
-~~C2~~ (feito) → ~~A1~~ (feito) → ~~A2~~ (feito, com NEW-4 e NEW-5) → ~~A3~~ (feito) → A4 → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).
+~~C2~~ (feito) → ~~A1~~ (feito) → ~~A2~~ (feito, com NEW-4 e NEW-5) → ~~A3~~ (feito) → ~~A4~~ (feito) → A5 → A8 → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).

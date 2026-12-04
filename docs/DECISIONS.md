@@ -43,3 +43,8 @@ Nova decisão: acrescente uma seção com o próximo número.
 
 - **Decisão:** no `POST /auth/register` o próprio usuário escolhe `ALUNO` ou `PROFESSOR`. Confirmado pelo Lucas em 2026-12-03 como regra atual.
 - **Consequência:** o papel PROFESSOR não prova identidade nem confiança. Regras de acesso devem se basear em vínculo com o recurso (dono, membro), não só no papel. Afeta diretamente C2 (BASELINE).
+
+## D9 — E-mail público no perfil
+
+- **Decisão:** `GET /users/:id` devolve o e-mail do usuário mesmo sem login, para que pessoas de fora contatem participantes de projetos. Confirmado pelo Lucas em 2026-12-04 (spec 005). O telefone só aparece com login.
+- **Consequência:** o e-mail pode ser coletado perfil a perfil. As listagens de projetos e publicações não trazem e-mail. Recomenda-se avisar no cadastro e no perfil que o e-mail é público (LGPD, transparência).

@@ -22,7 +22,7 @@ Legenda de auth: **—** pública · **opc** autenticação opcional · **sim** 
 |---|---|---|---|
 | POST | `/register` | — | Rate limit de auth. Aceita `role` no corpo: o usuário escolhe ser ALUNO ou PROFESSOR (regra intencional, DECISIONS D8). |
 | POST | `/login` | — | Rate limit de auth. Define os cookies de sessão. |
-| POST | `/refresh` | — | Renova os cookies. |
+| POST | `/refresh` | — | Renova os cookies se a sessão estiver ativa (spec 010). |
 | POST | `/logout` | — | Só limpa os cookies. |
 | GET | `/me` | sim | |
 | PATCH | `/me` | sim | |

@@ -6,6 +6,7 @@ export interface TokenPayload {
   role:  string;
   email: string;
   name:  string;
+  sid?:  string; // A6: id da sessão, só no refresh token
 }
 
 export function signAccessToken(payload: TokenPayload): string {

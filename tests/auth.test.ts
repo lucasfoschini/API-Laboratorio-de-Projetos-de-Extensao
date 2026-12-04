@@ -2,6 +2,7 @@ import { prisma } from "../src/config/prisma";
 import { resend } from "../src/lib/mailer";
 import { api, cookieHeader, cookieValue, setCookies } from "./helpers/http";
 import { createUser, DEFAULT_PASSWORD } from "./helpers/factories";
+import { signRefreshToken } from "../src/utils/jwt";
 
 const registerBody = (over: Record<string, unknown> = {}) => ({
   name: "Maria Silva",
@@ -170,11 +171,85 @@ describe("auth: refresh e logout", () => {
     expect(cookies.some((c) => c.startsWith("labativo_refresh_token=;"))).toBe(true);
   });
 
-  it("A6 (caracterização): token de acesso segue válido após logout (sessão stateless)", async () => {
+  it("A6 (decisão, spec 010): access token já emitido vale até expirar mesmo após logout", async () => {
     const { bearer } = await createUser();
     await api().post("/auth/logout");
     const res = await api().get("/auth/me").set("Authorization", bearer);
     expect(res.status).toBe(200);
+  });
+});
+
+describe("A6: sessões revogáveis (spec 010)", () => {
+  const login = async (email: string, password = DEFAULT_PASSWORD) => {
+    const res = await api().post("/auth/login").send({ email, password });
+    expect(res.status).toBe(200);
+    return cookieValue(res, "labativo_refresh_token") as string;
+  };
+  const refresh = (refreshToken: string) => api().post("/auth/refresh").send({ refreshToken });
+
+  it("AC-001: logout revoga a sessão daquele navegador (cookie ou corpo)", async () => {
+    const { user } = await createUser();
+    const viaCookie = await login(user.email);
+    expect((await api().post("/auth/logout").set("Cookie", `labativo_refresh_token=${viaCookie}`)).status).toBe(200);
+    expect((await refresh(viaCookie)).status).toBe(401);
+    const viaBody = await login(user.email);
+    expect((await api().post("/auth/logout").send({ refreshToken: viaBody })).status).toBe(200);
+    expect((await refresh(viaBody)).status).toBe(401);
+  });
+
+  it("AC-002: logout em um navegador não derruba o outro", async () => {
+    const { user } = await createUser();
+    const a = await login(user.email);
+    const b = await login(user.email);
+    await api().post("/auth/logout").send({ refreshToken: a });
+    expect((await refresh(b)).status).toBe(200);
+  });
+
+  it("AC-003: reset de senha revoga todas as sessões do usuário, e só dele", async () => {
+    const { user } = await createUser();
+    const other = await createUser();
+    const a = await login(user.email);
+    const b = await login(user.email);
+    const otherSession = await login(other.user.email);
+    await api().post("/auth/forgot-password").send({ email: user.email });
+    const rec = await prisma.passwordResetToken.findFirstOrThrow({ where: { userId: user.id } });
+    expect((await api().post("/auth/reset-password").send({ token: rec.token, password: "NovaSenha123" })).status).toBe(200);
+    expect((await refresh(a)).status).toBe(401);
+    expect((await refresh(b)).status).toBe(401);
+    expect((await refresh(otherSession)).status).toBe(200);
+  });
+
+  it("AC-004: refresh do formato antigo (sem sessão) -> 401", async () => {
+    const { user } = await createUser();
+    const legacy = signRefreshToken({ sub: user.id, role: user.role, email: user.email, name: user.name });
+    expect((await refresh(legacy)).status).toBe(401);
+  });
+
+  it("AC-005: o mesmo refresh pode ser usado várias vezes (várias abas)", async () => {
+    const { user } = await createUser();
+    const t = await login(user.email);
+    const [r1, r2] = await Promise.all([refresh(t), refresh(t)]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect((await refresh(t)).status).toBe(200);
+  });
+
+  it("AC-006: sessão expirada -> 401; logout sem token ou com token inválido -> 200", async () => {
+    const { user } = await createUser();
+    const t = await login(user.email);
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await refresh(t)).status).toBe(401);
+    expect((await api().post("/auth/logout").send({})).status).toBe(200);
+    expect((await api().post("/auth/logout").send({ refreshToken: "lixo" })).status).toBe(200);
+  });
+
+  it("AC-007: sessão de outro usuário não serve (sid trocado) -> 401", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await login(a.user.email);
+    const sidA = (await prisma.session.findFirstOrThrow({ where: { userId: a.user.id } })).id;
+    const forged = signRefreshToken({ sub: b.user.id, role: b.user.role, email: b.user.email, name: b.user.name, sid: sidA });
+    expect((await refresh(forged)).status).toBe(401);
   });
 });
 

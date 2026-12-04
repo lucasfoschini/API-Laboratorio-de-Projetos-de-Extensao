@@ -9,7 +9,7 @@ Nova decisão: acrescente uma seção com o próximo número.
 - **Decisão:** access e refresh tokens em cookies httpOnly (`labativo_access_token`, `labativo_refresh_token`). Em produção `SameSite=None; Secure`. O front não guarda token em `localStorage`.
 - **Consequência:** a proteção contra CSRF depende do CORS com allowlist (BASELINE M7). A API também aceita `Authorization: Bearer` para ferramentas de teste.
 
-## D2 — Refresh token stateless
+## D2 — Refresh token stateless (substituída pela D10)
 
 - **Decisão:** o refresh é um JWT assinado, sem registro no banco.
 - **Consequência:** não há revogação de sessão; logout só limpa cookies; mudança de papel vale após a expiração do token (BASELINE A6). Mudar isso exige migration e derruba as sessões atuais.
@@ -48,3 +48,8 @@ Nova decisão: acrescente uma seção com o próximo número.
 
 - **Decisão:** `GET /users/:id` devolve o e-mail do usuário mesmo sem login, para que pessoas de fora contatem participantes de projetos. Confirmado pelo Lucas em 2026-12-04 (spec 005). O telefone só aparece com login.
 - **Consequência:** o e-mail pode ser coletado perfil a perfil. As listagens de projetos e publicações não trazem e-mail. Recomenda-se avisar no cadastro e no perfil que o e-mail é público (LGPD, transparência).
+
+## D10 — Sessões revogáveis sem rotação
+
+- **Decisão (Lucas, 2026-12-04, spec 010):** tabela `Session`; o refresh JWT carrega o `sid`. Logout revoga a sessão daquele navegador; reset de senha revoga todas. Sem rotação do refresh, para não derrubar várias abas que renovam ao mesmo tempo. O access token continua stateless e vale até expirar (`JWT_EXPIRES_IN`). No deploy, refresh tokens antigos (sem `sid`) deixam de valer: todos fazem login de novo uma vez.
+- **Consequência:** um refresh roubado vale até o logout, o reset de senha ou 7 dias sem uso. Mantenha `JWT_EXPIRES_IN` curto (15m).

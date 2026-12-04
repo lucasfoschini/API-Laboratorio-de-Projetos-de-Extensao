@@ -91,6 +91,7 @@ model User {
   createdPubs      Publication[]   @relation("PublicationCreator")
   notifications    Notification[]
   passwordResetTokens PasswordResetToken[]
+  sessions            Session[]
 }
 
 model Project {
@@ -291,4 +292,17 @@ model PasswordResetToken {
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// A6: sessão de login; o refresh token carrega o id (sid). Logout revoga uma; reset de senha revoga todas.
+model Session {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

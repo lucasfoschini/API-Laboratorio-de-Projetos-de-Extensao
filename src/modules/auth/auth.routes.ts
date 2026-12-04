@@ -6,7 +6,6 @@ import {
   loginSchema, registerSchema, refreshSchema,
   updateMeSchema, forgotPasswordSchema, resetPasswordSchema,
 } from "./auth.validation";
-import { env } from "../../config/env";
 
 const controller = new AuthController();
 
@@ -18,13 +17,8 @@ authRoutes.post("/login",           validate(loginSchema),          (req, res, n
 // Refresh: lê token do cookie ou do body (compatibilidade com Insomnia/Postman)
 authRoutes.post("/refresh",         validate(refreshSchema),         (req, res, next) => controller.refresh(req, res, next));
 
-// Logout: limpa os cookies de autenticação
-authRoutes.post("/logout", (_req, res) => {
-  const clearOpts = { path: "/", sameSite: "strict" as const, secure: env.NODE_ENV === "production" };
-  res.clearCookie("labativo_access_token",  clearOpts);
-  res.clearCookie("labativo_refresh_token", clearOpts);
-  res.json({ message: "Logout realizado com sucesso." });
-});
+// Logout: revoga a sessão do refresh (cookie ou body) e limpa os cookies de autenticação (A6)
+authRoutes.post("/logout",                                           (req, res, next) => controller.logout(req, res, next));
 
 authRoutes.get ("/me",              authMiddleware,                  (req, res, next) => controller.me(req, res, next));
 authRoutes.patch("/me",             authMiddleware, validate(updateMeSchema), (req, res, next) => controller.updateMe(req, res, next));

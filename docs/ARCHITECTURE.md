@@ -58,7 +58,7 @@ Exceções: `users/user.routes.ts` e `projects/activity.routes.ts` fazem a lógi
    - Em produção os cookies usam `SameSite=None; Secure` (front e API em domínios diferentes). Em desenvolvimento, `SameSite=Lax`.
    - A API aceita o token do cookie ou do header `Authorization: Bearer` (compatibilidade com Postman/Insomnia).
    - No front, o axios intercepta 401 e chama `/auth/refresh` com fila de requisições (`lib/api/axios.ts`).
-   - O refresh é stateless: não há registro de sessão no banco.
+   - Cada login cria uma `Session` no banco; o refresh carrega o id dela (`sid`). O refresh exige sessão ativa e estende a expiração (7 dias, deslizante). Logout revoga a sessão daquele navegador; reset de senha revoga todas. O access token não consulta o banco e vale até expirar (spec 010).
    - `middleware.ts` do front só checa se o cookie existe e decodifica o `role` sem verificar a assinatura. É gating de UX; a autorização real é da API.
 2. **Entrada em projeto:** join-request → o dono revisa (transação) → notificação SSE e e-mail.
 3. **Publicação:** create (aprovada na hora se o autor é PROFESSOR) → pendente → approve, suggest ou reject → notificação e e-mail aos inscritos.

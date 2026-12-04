@@ -30,7 +30,7 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 | A6 [P] | Sessões não revogáveis (ver D2): refresh stateless, logout só limpa cookie, reset de senha não derruba sessões. | `auth.service.ts:95-114`, `auth.routes.ts:22-27` | aberto |
 | A7 [P] | Upload unsigned no Cloudinary com preset e cloud name fixos; limites só no cliente. | `labex-front/components/ui/ImageUpload.tsx:8-9,54` | aberto |
 | A8 [P] | Limite de 3 recusas burlável: conta notificações, que o próprio usuário apaga com `DELETE /notifications/read`. | `member-request.service.ts:70-78` | **corrigido** (spec 007; tabela `MemberRequestRejection` com migration e backfill; teste `A8`) |
-| A9 [P] | Front sem headers de segurança (CSP, HSTS, X-Frame-Options) e com `X-Powered-By`. | `labex-front/next.config.js` | aberto |
+| A9 [P] | Front sem headers de segurança (CSP, HSTS, X-Frame-Options) e com `X-Powered-By`. | `labex-front/next.config.js` | **corrigido parcialmente** (spec 008; front `fix/a9-headers-seguranca`): headers e CSP mínima aplicados; CSP completa em Report-Only até validar em produção |
 
 ## Médios
 
@@ -85,4 +85,4 @@ Status: `aberto` · `em andamento` · `corrigido (commit/PR)`. Ao corrigir, atua
 
 ## Ordem de correção planejada
 
-~~C2~~ (feito) → ~~A1~~ (feito) → ~~A2~~ (feito, com NEW-4 e NEW-5) → ~~A3~~ (feito) → ~~A4~~ (feito) → ~~A5~~ (feito, com NEW-7) → ~~A8~~ (feito) → A9 → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).
+~~C2~~ (feito) → ~~A1~~ (feito) → ~~A2~~ (feito, com NEW-4 e NEW-5) → ~~A3~~ (feito) → ~~A4~~ (feito) → ~~A5~~ (feito, com NEW-7) → ~~A8~~ (feito) → ~~A9~~ (parcial, CSP em Report-Only) → A6. Cada uma com spec curta em `docs/specs/`, teste de regressão e PR próprio. Antes: testes de caracterização (etapa 2).

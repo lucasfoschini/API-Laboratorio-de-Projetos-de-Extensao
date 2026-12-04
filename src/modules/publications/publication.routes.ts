@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { authMiddleware, optionalAuthMiddleware } from "../../middlewares/auth.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import { PublicationController } from "./publication.controller";
-import { createPublicationSchema, publicationIdParamSchema, updatePublicationSchema } from "./publication.validation";
+import { createPublicationSchema, publicationIdParamSchema, suggestPublicationSchema, updatePublicationSchema } from "./publication.validation";
 
 const controller = new PublicationController();
 
@@ -35,7 +35,7 @@ publicationRoutes.patch(
 // Professor envia sugestões ao autor
 publicationRoutes.post(
   "/:id/suggest",
-  authMiddleware, validate(publicationIdParamSchema),
+  authMiddleware, validate(suggestPublicationSchema),
   (req: Request, res: Response, next: NextFunction) => controller.suggest(req, res, next),
 );
 

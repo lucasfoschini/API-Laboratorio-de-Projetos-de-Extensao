@@ -3,6 +3,7 @@ import { authMiddleware, optionalAuthMiddleware } from "../../middlewares/auth.m
 import { validate } from "../../middlewares/validate.middleware";
 import { ProjectController } from "./project.controller";
 import { MemberRequestController } from "../member-requests/member-request.controller";
+import { joinRequestSchema } from "../member-requests/member-request.validation";
 import { PostController } from "../posts/post.controller";
 import { createPostSchema } from "../posts/post.validation";
 import { createProjectSchema, projectIdParamSchema, updateProjectSchema } from "./project.validation";
@@ -29,7 +30,7 @@ projectRoutes.delete("/:id/subscribe", authMiddleware, (req, res, next) => ctrl.
 projectRoutes.get   ("/:id/subscribe", authMiddleware, (req, res, next) => ctrl.subscriptionStatus(req, res, next));
 
 // ── Solicitações de entrada ───────────────────────────────────────────────────
-projectRoutes.post("/:id/join-request",  authMiddleware, (req, res, next) => reqCtrl.create(req, res, next));
+projectRoutes.post("/:id/join-request",  authMiddleware, validate(joinRequestSchema), (req, res, next) => reqCtrl.create(req, res, next));
 projectRoutes.get ("/:id/join-requests", authMiddleware, (req, res, next) => reqCtrl.listByProject(req, res, next));
 
 // ── Posts / atualizações ─────────────────────────────────────────────────────

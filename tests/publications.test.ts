@@ -11,7 +11,6 @@ async function scene() {
   return { owner, student, outsider, otherProf, project };
 }
 
-const quiet = () => jest.spyOn(console, "error").mockImplementation(() => undefined);
 
 describe("publicações: criação", () => {
   it("ALUNO membro cria -> pendente, autor = ele", async () => {
@@ -309,12 +308,13 @@ describe("publicações: moderação", () => {
     expect(pending.body).toHaveLength(0);
   });
 
-  test.failing("NEW-1: sugerir sem o campo suggestion responde 400 (hoje 500 após já marcar revisão)", async () => {
-    quiet();
+  it("NEW-1: sugestão ausente, vazia ou longa demais -> 400 e a publicação não fica presa em revisão (spec 009)", async () => {
     const s = await scene();
     const pub = await createPublication({ projectId: s.project.id, author: s.student.user });
-    const res = await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send({});
-    expect(res.status).toBe(400);
+    for (const body of [{}, { suggestion: "  " }, { suggestion: 1 }, { suggestion: "x".repeat(5001) }]) {
+      expect((await api().post(`/publications/${pub.id}/suggest`).set("Authorization", s.owner.bearer).send(body)).status).toBe(400);
+    }
+    expect((await prisma.publication.findUniqueOrThrow({ where: { id: pub.id } })).revisionRequested).toBe(false);
   });
 });
 

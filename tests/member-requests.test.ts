@@ -2,7 +2,6 @@ import { prisma } from "../src/config/prisma";
 import { api, ZERO_UUID } from "./helpers/http";
 import { createProject, createUser, TestUser } from "./helpers/factories";
 
-const quiet = () => jest.spyOn(console, "error").mockImplementation(() => undefined);
 
 async function scene(vacancies = 5) {
   const owner = await createUser({ role: "PROFESSOR" });
@@ -45,11 +44,16 @@ describe("member-requests: pedido de entrada", () => {
     expect((await join(project.id, student)).status).toBe(403);
   });
 
-  test.failing("NEW-2: pedido sem message responde 400 (hoje 500 por erro do Prisma)", async () => {
-    quiet();
+  it("NEW-2: pedido sem message, vazio, longo demais ou com id inválido -> 400, sem gravar (spec 009)", async () => {
     const s = await scene();
-    const res = await api().post(`/projects/${s.project.id}/join-request`).set("Authorization", s.student.bearer).send({});
-    expect(res.status).toBe(400);
+    const post = (body: unknown, id = s.project.id) =>
+      api().post(`/projects/${id}/join-request`).set("Authorization", s.student.bearer).send(body as object);
+    expect((await post({})).status).toBe(400);
+    expect((await post({ message: "   " })).status).toBe(400);
+    expect((await post({ message: 123 })).status).toBe(400);
+    expect((await post({ message: "x".repeat(501) })).status).toBe(400);
+    expect((await post({ message: "Quero participar" }, "nao-uuid")).status).toBe(400);
+    expect(await prisma.memberRequest.count()).toBe(0);
   });
 
   it("dono lista pedidos do projeto; não dono 403; /my lista só os próprios", async () => {
@@ -118,11 +122,15 @@ describe("member-requests: revisão", () => {
     expect((await review(r.body.id, s.owner, { status: "APPROVED" })).status).toBe(400);
   });
 
-  test.failing("NEW-3: revisão sem status válido responde 400 (hoje 200 e envia notificação de recusa sem mudar o estado)", async () => {
+  it("NEW-3: revisão sem status válido -> 400, sem notificar nem mudar o pedido (spec 009)", async () => {
     const s = await scene();
     const r = await join(s.project.id, s.student);
-    const res = await review(r.body.id, s.owner, {});
-    expect(res.status).toBe(400);
+    for (const body of [{}, { status: "ACCEPTED" }, { status: "PENDING" }]) {
+      expect((await review(r.body.id, s.owner, body)).status).toBe(400);
+    }
+    expect((await prisma.memberRequest.findUniqueOrThrow({ where: { id: r.body.id } })).status).toBe("PENDING");
+    expect(await prisma.notification.count({ where: { userId: s.student.user.id } })).toBe(0);
+    expect(await prisma.memberRequestRejection.count()).toBe(0);
   });
 });
 

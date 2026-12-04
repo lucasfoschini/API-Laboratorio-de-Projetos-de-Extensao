@@ -48,3 +48,10 @@ export const updatePublicationSchema = z.object({
     authorIds:  z.array(z.string().uuid()).optional(),
   }),
 });
+// NEW-1: POST /publications/:id/suggest
+export const suggestPublicationSchema = z.object({
+  params: z.object({ id: z.string().uuid() }),
+  body: z.object({
+    suggestion: z.string().trim().min(1, "Sugestão obrigatória").max(5000, "Sugestão muito longa"),
+  }).strict(),
+});

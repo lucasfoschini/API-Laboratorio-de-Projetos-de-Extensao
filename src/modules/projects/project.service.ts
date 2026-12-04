@@ -361,7 +361,7 @@ export class ProjectService {
       },
     });
     if (!project)                          throw new HttpError(404, "Projeto não encontrado");
-    if (project.ownerId !== requesterId)   throw new HttpError(403, "Apenas o líder pode remover membros");
+    if (project.ownerId !== requesterId)   throw new HttpError(403, "Apenas o professor responsável pelo projeto pode remover membros");
     if (project.ownerId === memberId)      throw new HttpError(400, "Não é possível remover o líder do projeto");
 
     const member = project.members.find((m) => m.id === memberId);

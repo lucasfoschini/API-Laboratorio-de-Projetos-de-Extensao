@@ -166,7 +166,7 @@ export class AuthService {
     const record = await prisma.passwordResetToken.findUnique({ where: { token } });
 
     if (!record || record.used || record.expiresAt < new Date())
-      throw new HttpError(400, "Token inválido ou expirado.");
+      throw new HttpError(400, "Este link de redefinição é inválido ou expirou. Peça um novo em \"Esqueceu a senha?\".");
 
     const hashedPassword = await bcrypt.hash(newPassword, env.BCRYPT_SALT_ROUNDS);
 

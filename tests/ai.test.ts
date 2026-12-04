@@ -87,4 +87,17 @@ describe("IA: rotas (BUG-03, BUG-05)", () => {
     expect((await tags({ title: "x".repeat(301) })).status).toBe(400);
     expect(mockGenerate).not.toHaveBeenCalled();
   });
+
+  it("AC-006: Google 5xx -> uma nova tentativa; persistindo, 503 em português", async () => {
+    mockGenerate.mockRejectedValueOnce(new GoogleGenerativeAIFetchError("overloaded", 503, "Service Unavailable")).mockResolvedValueOnce(reply("Resumo após nova tentativa."));
+    const ok = await abstract({ title: "Braço robótico" });
+    expect(ok.status).toBe(200);
+    expect(mockGenerate).toHaveBeenCalledTimes(2);
+
+    mockGenerate.mockReset();
+    mockGenerate.mockRejectedValue(new GoogleGenerativeAIFetchError("overloaded", 503, "Service Unavailable"));
+    const fail = await abstract({ title: "Braço robótico" });
+    expect(fail.status).toBe(503);
+    expect(mockGenerate).toHaveBeenCalledTimes(2);
+  });
 });

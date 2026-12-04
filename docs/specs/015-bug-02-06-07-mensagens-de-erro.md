@@ -66,3 +66,58 @@ Testes em `tests/validation-errors.test.ts`.
 ## Decisão (Lucas, 2026-12-04)
 
 Tempo e escopo continuam obrigatórios na criação, como a API já exigia. O fallback antigo do front (`??`) fica inócuo.
+
+## Catálogo verificado (2026-12-04)
+
+Gerado por `tests/error-catalog.test.ts` com requisições reais (Express e Postgres de teste). O teste falha se uma mensagem sair do padrão (vazia, em inglês ou técnica). Para regerar: `ERROR_CATALOG_OUT=catalogo.md npx jest tests/error-catalog.test.ts`.
+
+| Área | Cenário | Status | Mensagem |
+|---|---|---|---|
+| Cadastro | e-mail já cadastrado | 409 | E-mail já cadastrado |
+| Cadastro | senha fraca | 400 | Senha deve ter no mínimo 8 caracteres |
+| Cadastro | e-mail inválido | 400 | E-mail inválido |
+| Login | senha errada | 401 | Credenciais inválidas |
+| Login | e-mail não cadastrado (mesma resposta) | 401 | Credenciais inválidas |
+| Login | e-mail em formato inválido | 400 | Informe um e-mail válido. |
+| Sessão | sem login | 401 | Sua sessão expirou ou você não está logado. Entre novamente. |
+| Sessão | token inválido/expirado | 401 | Sua sessão expirou. Entre novamente. |
+| Sessão | renovar sessão sem cookie | 401 | Sua sessão expirou. Entre novamente. |
+| Senha | link de redefinição inválido | 400 | Este link de redefinição é inválido ou expirou. Peça um novo em "Esqueceu a senha?". |
+| Senha | nova senha fraca | 400 | Senha deve ter no mínimo 8 caracteres |
+| Perfil | foto com URL inválida | 400 | Informe um link válido (começando com https://). |
+| Perfil | usuário inexistente | 404 | Usuário não encontrado |
+| Projeto | criar sem login | 401 | Sua sessão expirou ou você não está logado. Entre novamente. |
+| Projeto | título curto | 400 | O título deve ter pelo menos 5 caracteres. |
+| Projeto | escopo vazio | 400 | O escopo detalhado deve ter pelo menos 5 caracteres. |
+| Projeto | projeto inexistente | 404 | Projeto não encontrado |
+| Projeto | editar projeto de outro | 403 | Apenas o criador pode editar este projeto |
+| Projeto | excluir projeto de outro | 403 | Apenas o criador pode excluir este projeto |
+| Participação | pedir para entrar no próprio projeto | 400 | Você é o criador deste projeto |
+| Participação | já é membro | 409 | Você já faz parte deste grupo |
+| Participação | mensagem vazia | 400 | Mensagem obrigatória |
+| Participação | aprovar pedido sem vaga | 409 | Não há vagas disponíveis neste projeto |
+| Participação | sair de projeto do qual não participa | 403 | Você não é membro deste projeto |
+| Participação | remover membro sem ser o dono | 403 | Apenas o professor responsável pelo projeto pode remover membros |
+| Publicação | resumo curto | 400 | O resumo deve ter pelo menos 10 caracteres. |
+| Publicação | ano inválido | 400 | O ano deve estar entre 1900 e 2100. |
+| Publicação | publicar em projeto do qual não participa | 403 | Você não participa deste projeto |
+| Publicação | pendente vista por estranho | 404 | Publicação não encontrada |
+| Publicação | editar sem ser autor | 403 | Sem permissão para editar esta publicação |
+| Revisão | aprovar sem ser o professor do projeto | 403 | Apenas o professor do projeto pode aprovar publicações |
+| Revisão | sugestão vazia | 400 | Sugestão obrigatória |
+| Publicação | excluir sem permissão | 403 | Você não tem permissão para excluir esta publicação |
+| Tópico | criar sem ser membro | 403 | Apenas membros do projeto podem publicar atualizações |
+| Tópico | título vazio | 400 | O título do tópico deve ter pelo menos 5 caracteres. |
+| Atividade | criar sem ser membro | 403 | Apenas membros do projeto podem criar atividades |
+| Atividade | prazo no passado | 400 | A data de término não pode ser no passado |
+| Atividade | sem responsável | 400 | Selecione pelo menos um responsável |
+| Revisão | professor coautor tenta editar em revisão | 403 | Durante a revisão, o professor responsável só pode enviar sugestões, aprovar ou recusar a publicação. |
+| Notificação | notificação inexistente | 404 | Notificação não encontrada |
+| Notificação | marcar notificação de outro como lida (igual à inexistente) | 404 | Notificação não encontrada |
+| Upload | assinatura sem login | 401 | Sua sessão expirou ou você não está logado. Entre novamente. |
+| IA | IA sem chave configurada | 503 | A IA está indisponível no momento. Você pode preencher o campo manualmente. |
+| IA | pedir sugestão sem título | 400 | Preencha o título antes de pedir uma sugestão. |
+| Geral | JSON malformado | 400 | Requisição inválida: o conteúdo enviado não é um JSON válido. |
+| Geral | endereço inexistente na API | 404 | Endereço não encontrado. |
+
+Ajustes feitos a partir dele: 404 em JSON para endereço inexistente; notificação de outra pessoa responde igual à inexistente (404); mensagens mais claras para sessão, link de redefinição, ano, tópico, links e remoção de membro.

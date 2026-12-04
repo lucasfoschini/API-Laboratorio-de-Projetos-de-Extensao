@@ -23,7 +23,7 @@ São dois repositórios git independentes. A pasta que os contém não é um rep
 | Banco | PostgreSQL. Provedor, região e backups não aparecem no código (lacuna L2 em BASELINE). |
 | Arquivos | Cloudinary, upload direto do navegador, assinado pela API (`POST /uploads/signature`) |
 | E-mail | Resend |
-| IA | Gemini (`gemini-flash-latest`), opcional |
+| IA | Gemini (`gemini-3.5-flash-lite`, trocável por `GEMINI_MODEL`), opcional |
 
 ## Mapa
 

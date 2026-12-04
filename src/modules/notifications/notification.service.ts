@@ -28,7 +28,8 @@ export class NotificationService {
       where: { id: notificationId },
     });
     if (!notification) throw new HttpError(404, "Notificação não encontrada");
-    if (notification.userId !== userId) throw new HttpError(403, "Acesso negado");
+    // "Não existe" e "não é sua" respondem igual (sem revelar a existência).
+    if (notification.userId !== userId) throw new HttpError(404, "Notificação não encontrada");
 
     return prisma.notification.update({
       where: { id: notificationId },

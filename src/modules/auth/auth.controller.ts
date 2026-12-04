@@ -41,7 +41,7 @@ export class AuthController {
       // Lê o refreshToken do cookie ou do body (compatibilidade com Insomnia/Postman)
       const refreshToken = req.cookies?.["labativo_refresh_token"] ?? req.body.refreshToken;
       if (!refreshToken) {
-        res.status(401).json({ message: "Refresh token não fornecido." });
+        res.status(401).json({ message: "Sua sessão expirou. Entre novamente." });
         return;
       }
       const result = await authService.refresh(refreshToken);

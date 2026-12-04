@@ -1,8 +1,9 @@
 import { GoogleGenerativeAI, GoogleGenerativeAIAbortError, GoogleGenerativeAIFetchError } from "@google/generative-ai";
 import { HttpError } from "../../utils/http-error";
 
-// Modelo configurável sem deploy de código (ex.: GEMINI_MODEL=gemini-2.5-flash). Padrão: alias do Flash.
-const MODEL      = process.env.GEMINI_MODEL || "gemini-flash-latest";
+// Modelo fixo (não alias): em 2026-12 o alias "gemini-flash-latest" travava até o timeout e os 2.5 deram 404
+// ("no longer available to new users"). Trocável sem deploy de código: GEMINI_MODEL=<modelo>.
+const MODEL      = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 20_000;
 const MAX_TAGS   = 5;
 const MAX_TAG_LEN = 40;
@@ -41,7 +42,11 @@ async function generate(operation: string, prompt: string): Promise<string> {
   }
   try {
     const model  = new GoogleGenerativeAI(key).getGenerativeModel({ model: MODEL }, { timeout: TIMEOUT_MS });
-    const result = await model.generateContent(prompt);
+    // Uma nova tentativa quando o Google responde 5xx (sobrecarga momentânea, visto em 2026-12).
+    const result = await model.generateContent(prompt).catch((err: unknown) => {
+      if (err instanceof GoogleGenerativeAIFetchError && (err.status ?? 0) >= 500) return model.generateContent(prompt);
+      throw err;
+    });
     const text   = result.response.text().trim();
     if (!text) throw new HttpError(502, "A IA não retornou uma sugestão. Tente novamente.");
     return text;

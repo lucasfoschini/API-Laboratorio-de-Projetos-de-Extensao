@@ -16,8 +16,8 @@ const optStr = (max: number) =>
 const optUrl = (max?: number) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v),
     max
-      ? z.string().url("URL inválida").max(max).nullable()
-      : z.string().url("URL inválida").nullable()
+      ? z.string().url("Informe um link válido (começando com https://).").max(max).nullable()
+      : z.string().url("Informe um link válido (começando com https://).").nullable()
   ).optional();
 
 const updateProfileSchema = z.object({

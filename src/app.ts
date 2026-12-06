@@ -4,10 +4,11 @@ import express from "express";
 import compression from "compression";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { env } from "./config/env";
 import { errorHandler } from "./middlewares/error.middleware";
 import { routes } from "./routes";
+import { verifyAccessToken } from "./utils/jwt";
 
 const app = express();
 
@@ -59,10 +60,22 @@ app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 app.use(compression()); // o SSE pula o gzip via Cache-Control: no-transform (notification.controller.ts)
 
 // ── Rate limiting global ──────────────────────────────────────────────────────
+// Logado: conta por usuário (id do JWT validado), não por IP. Atrás de Vercel + Cloudflare + Render
+// o IP visto muda a cada requisição e não representa o usuário. Anônimo: por IP.
+const userOrIpKey = (req: express.Request) => {
+  const auth = req.headers.authorization;
+  const token = req.cookies?.["labativo_access_token"] ?? (auth?.startsWith("Bearer ") ? auth.slice(7).trim() : null);
+  if (token) {
+    try { return `u:${verifyAccessToken(token).sub}`; } catch { /* token inválido/expirado: cai no IP */ }
+  }
+  return ipKeyGenerator(req.ip ?? "");
+};
+
 app.use(
   rateLimit({
     windowMs: env.RATE_LIMIT_WINDOW_MS,
     max: env.RATE_LIMIT_MAX,
+    keyGenerator: userOrIpKey,
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Muitas requisições. Tente novamente mais tarde." },

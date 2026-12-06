@@ -4,6 +4,24 @@ import { HttpError } from "../../utils/http-error";
 import { resend } from "../../lib/mailer";
 import { escapeHtml } from "../../utils/email";
 import { sseManager } from "../../config/sse";
+import { DashboardService } from "../dashboard/dashboard.service";
+
+/** Post mudou: avisa dono, membros e quem acompanha (o sino de quem acompanha lista posts do projeto). */
+async function notifyPostsChanged(projectId: string) {
+  try {
+    const project = await prisma.project.findUnique({
+      where:  { id: projectId },
+      select: { ownerId: true, members: { select: { id: true } }, subscriptions: { select: { userId: true } } },
+    });
+    if (!project) return;
+    project.subscriptions.forEach((s) => DashboardService.invalidateUser(s.userId));
+    const ids = new Set([project.ownerId, ...project.members.map((m) => m.id), ...project.subscriptions.map((s) => s.userId)]);
+    ids.forEach((id) => sseManager.emit(id, "posts_updated", { projectId }));
+  } catch (e) {
+    // Aviso em tempo real não pode derrubar a mutação já gravada.
+    console.error("[SSE] Falha ao avisar mudança de posts:", (e as Error).message);
+  }
+}
 
 interface MediaInput { type: MediaType; url: string; title?: string; caption?: string; }
 
@@ -77,10 +95,7 @@ export class PostService {
       )
     );
 
-    // Notifica instantaneamente todos os visualizadores/membros
-    project.members.forEach((m) => {
-      sseManager.emit(m.id, "posts_updated", { projectId });
-    });
+    await notifyPostsChanged(projectId);
 
     return post;
   }
@@ -127,14 +142,7 @@ export class PostService {
 
     const updatedPost = await prisma.post.update({ where: { id: postId }, data, include: POST_INCLUDE });
 
-    // Busca os membros para avisar do update
-    const project = await prisma.project.findUnique({
-      where: { id: updatedPost.projectId },
-      include: { members: { select: { id: true } } }
-    });
-    project?.members.forEach((m) => {
-      sseManager.emit(m.id, "posts_updated", { projectId: updatedPost.projectId });
-    });
+    await notifyPostsChanged(updatedPost.projectId);
 
     return updatedPost;
   }
@@ -148,14 +156,7 @@ export class PostService {
     if (!canDelete) throw new HttpError(403, "Acesso negado");
     await prisma.post.delete({ where: { id: postId } });
 
-    // Avisa os membros do projeto sobre a remoção
-    const currentProject = await prisma.project.findUnique({
-      where: { id: post.projectId },
-      include: { members: { select: { id: true } } }
-    });
-    currentProject?.members.forEach((m) => {
-      sseManager.emit(m.id, "posts_updated", { projectId: post.projectId });
-    });
+    await notifyPostsChanged(post.projectId);
 
     return { message: "Post removido" };
   }

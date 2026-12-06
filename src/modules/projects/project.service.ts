@@ -5,6 +5,7 @@ import { NotificationService } from "../notifications/notification.service";
 import { resend } from "../../lib/mailer";
 import { escapeHtml } from "../../utils/email";
 import { cached, invalidateByPrefix } from "../../config/cache";
+import { DashboardService } from "../dashboard/dashboard.service";
 import { sseManager } from "../../config/sse";
 
 const VALID_CATEGORIES = Object.values(ProjectCategory) as string[];
@@ -282,12 +283,17 @@ export class ProjectService {
       update: {},
       create: { projectId, userId },
     });
+    DashboardService.invalidateUser(userId);
+    DashboardService.invalidateUser(project.ownerId);
     sseManager.broadcast("global_projects_updated", { projectId });
     return { subscribed: true, message: "Inscrito com sucesso" };
   }
 
   async unsubscribe(projectId: string, userId: string) {
     await prisma.subscription.deleteMany({ where: { projectId, userId } });
+    DashboardService.invalidateUser(userId);
+    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
+    if (project) DashboardService.invalidateUser(project.ownerId);
     sseManager.broadcast("global_projects_updated", { projectId });
     return { subscribed: false, message: "Inscrição cancelada" };
   }

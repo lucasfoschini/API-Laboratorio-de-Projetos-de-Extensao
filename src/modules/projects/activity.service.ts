@@ -5,6 +5,12 @@ import { resend } from "../../lib/mailer";
 import { escapeHtml } from "../../utils/email";
 import { sseManager } from "../../config/sse";
 
+/** Prazo é data pura (meia-noite UTC): atrasa só quando o dia de hoje em Brasília passou do dia do prazo. */
+export function isCompletedLate(dueDate: Date, now = new Date()): boolean {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); // AAAA-MM-DD
+  return today > dueDate.toISOString().slice(0, 10);
+}
+
 async function sendActivityEmail(to: string, name: string, projectTitle: string, activityTitle: string, description: string, dueDate: Date) {
   try {
     await resend.emails.send({
@@ -19,7 +25,7 @@ async function sendActivityEmail(to: string, name: string, projectTitle: string,
           <div style="background: #f5f5f5; border-left: 4px solid #6d28d9; padding: 12px 16px; margin-bottom: 16px; border-radius: 4px;">
             <p style="margin: 0 0 4px; font-weight: bold; color: #1e1e2e;">${escapeHtml(activityTitle)}</p>
             <p style="margin: 0 0 8px; color: #555; font-size: 14px;">${escapeHtml(description)}</p>
-            <p style="margin: 0; color: #888; font-size: 13px;">Prazo: <strong>${dueDate.toLocaleDateString("pt-BR")}</strong></p>
+            <p style="margin: 0; color: #888; font-size: 13px;">Prazo: <strong>${dueDate.toLocaleDateString("pt-BR", { timeZone: "UTC" })}</strong></p>
           </div>
           <p style="color: #999; font-size: 13px; margin-top: 24px;">Este é um e-mail automático, não responda.</p>
         </div>
@@ -55,11 +61,9 @@ export class ActivityService {
       if (!isMember) throw new HttpError(400, "Todos os responsáveis precisam ser membros do projeto");
     }
 
-    // Valida data — não pode ser no passado
+    // Valida data — não pode ser no passado (hoje em Brasília vale, independe do fuso do servidor)
     const due = new Date(input.dueDate);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (due < today) throw new HttpError(400, "A data de término não pode ser no passado");
+    if (isCompletedLate(due)) throw new HttpError(400, "A data de término não pode ser no passado");
 
     const activity = await prisma.activity.create({
       data: {
@@ -142,7 +146,7 @@ export class ActivityService {
     if (!isOwner && !isResponsible) throw new HttpError(403, "Sem permissão para alterar esta atividade");
 
     const markingDone   = !activity.done;
-    const isLate        = markingDone && new Date() > new Date(activity.dueDate);
+    const isLate        = markingDone && isCompletedLate(activity.dueDate);
 
     const updated = await prisma.activity.update({
       where:   { id: activityId },

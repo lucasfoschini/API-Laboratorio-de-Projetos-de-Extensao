@@ -96,7 +96,7 @@ Migrations: 15, de 2026-02-28 a 2026-07-23 (`prisma/migrations/`).
   - Edição de publicação aprovada por quem não é dono do projeto volta para revisão (A3).
   - Listagem pública mostra só aprovadas.
 - **Posts:** só membros publicam; autor ou dono do projeto edita e apaga. Mídia enviada na edição substitui a lista anterior.
-- **Atividades:** têm vários responsáveis e prazo; `completedLate` marca conclusão após o prazo.
+- **Atividades:** têm vários responsáveis e prazo; `completedLate` marca conclusão após o prazo. O prazo é data pura e vale o dia inteiro no horário de Brasília: só atrasa a partir do dia seguinte (`isCompletedLate`).
 - **Criação de projeto:** a UI restringe a PROFESSOR (`labex-front/middleware.ts`); a API não checa o papel (ver BASELINE L9).
 
 ## Páginas do front

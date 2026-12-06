@@ -13,10 +13,13 @@ const app = express();
 
 // ── Trust Proxy ───────────────────────────────────────────────────────────────
 // Necessário para que o rate-limit considere o IP real do usuário em vez do IP
-// do proxy (Vercel ou Load Balancers do Render), lendo do X-Forwarded-For.
-// Valor 1 = confia apenas no primeiro proxy à frente (o do Render/Vercel),
-// prevenindo IP spoofing via X-Forwarded-For forjado pelo cliente.
-app.set("trust proxy", 1);
+// do proxy, lendo do X-Forwarded-For.
+// Cadeia em produção: navegador -> Vercel (rewrite /api) -> Render. Chega "cliente, ipVercel".
+// Com 1, todo usuário caía no balde do IP de saída da Vercel (medido em 2026-12-06:
+// contadores alternando entre poucos IPs), e quem gastasse 100 req bloqueava os outros.
+// 2 = confia no proxy do Render e na Vercel. Limite conhecido: quem chama o Render direto
+// pode forjar o 1º hop e fugir do próprio limite (só esgota o de outro se souber o IP dele).
+app.set("trust proxy", 2);
 
 // ── Security headers ──────────────────────────────────────────────────────────
 app.use(helmet());
@@ -53,7 +56,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 // ── Gzip compression ─────────────────────────────────────────────────────────
-app.use(compression());
+app.use(compression()); // o SSE pula o gzip via Cache-Control: no-transform (notification.controller.ts)
 
 // ── Rate limiting global ──────────────────────────────────────────────────────
 app.use(

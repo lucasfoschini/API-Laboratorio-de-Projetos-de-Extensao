@@ -55,7 +55,7 @@ export class NotificationController {
 
     // ── Headers SSE ────────────────────────────────────────────────────────────
     res.setHeader("Content-Type",      "text/event-stream");
-    res.setHeader("Cache-Control",     "no-cache");
+    res.setHeader("Cache-Control",     "no-cache, no-transform"); // no-transform: proxies (Next, Vercel, Cloudflare) não comprimem/bufferizam
     res.setHeader("Connection",        "keep-alive");
     res.setHeader("X-Accel-Buffering", "no"); // desativa buffer do Nginx/Render
     res.flushHeaders();

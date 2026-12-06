@@ -77,4 +77,6 @@ Render, Vercel, PostgreSQL, Resend, Cloudinary (variáveis `CLOUDINARY_*` na API
 
 ## Limites conhecidos de escala
 
+Rate limit global: logado conta por usuário (id do JWT validado); anônimo por IP. Motivo: atrás de Vercel (rewrite `/api`) + Cloudflare + Render o IP visto muda a cada requisição (medido em 2026-12-06), então contar por IP misturava usuários. O limite de auth (login/cadastro/esqueci a senha) continua por IP e fica fraco pelo mesmo motivo.
+
 Cache, SSE e rate limit ficam em memória do processo. Com mais de uma instância da API, notificações em tempo real, invalidação de cache e limites deixam de funcionar de forma consistente. Detalhes em BASELINE (M2).
